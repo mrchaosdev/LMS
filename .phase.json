@@ -1,27 +1,13 @@
 {
-  "phase": "GD2",
-  "step": "retest",
-  "done": [
-    "2.1",
-    "2.3",
-    "2.2",
-    "2.6",
-    "2.7",
-    "2.4",
-    "2.5"
-  ],
-  "results": {
-    "2-last-seat": "ĐẠT",
-    "2-tenant": "ĐẠT",
-    "2-import": "HỎNG",
-    "2-api": "ĐẠT",
-    "2-schema": "ĐẠT",
-    "2-web": "ĐẠT"
-  },
+  "phase": "GD3",
+  "step": "contract",
+  "done": [],
+  "results": {},
   "retested": [],
   "finished": [
     "GD0",
-    "GD1"
+    "GD1",
+    "GD2"
   ],
   "history": [
     {

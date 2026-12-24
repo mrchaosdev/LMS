@@ -90,6 +90,8 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 | Giai đoạn | Kết quả | Ghi chú |
 |---|---|---|
 | GĐ0 | 5/5 ĐẠT, 1 lần sửa | Tải 1.000 người: 33.001 yêu cầu, 0 lỗi, 0 đáp án mất, p95 4,64 ms. Đo trên máy phát triển |
+| GĐ1 | 7/7 ĐẠT, 3 lần sửa | Lớp 24 người, danh mục, trợ năng, bài học |
+| GĐ2 | 7/7 ĐẠT, 1 lần sửa | 71 test máy chủ, nhập Excel 200 người, chạy lại 18 test web |
 
 ## Quyết định tự đưa ra
 - `git init` nhánh main, vì yêu cầu commit mà thư mục chưa là repo.
