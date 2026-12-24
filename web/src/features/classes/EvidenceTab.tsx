@@ -112,7 +112,7 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
           ))}
         </div>
         <div className="mb-3 max-w-sm">
-          <SearchField label={t("cls.ev.search")} value={q} onSearch={(value) => list.setFilter({ q: value, hv: null, dk: null })} />
+          <SearchField label={t("cls.ev.search")} value={q} onSearch={(value) => list.setFilter({ q: value })} />
         </div>
         {list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : null}
         <ListFrame list={list}>
