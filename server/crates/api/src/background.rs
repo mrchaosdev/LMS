@@ -2,7 +2,7 @@
 use std::time::Duration;
 
 use lms_store::{PgPool, StoreError, grading, session};
-use tokio::{task::JoinHandle, time::MissedTickBehavior};
+use tokio::{task::JoinHandle, time::{Interval, MissedTickBehavior}};
 
 use crate::{AppState, jobs::run_jobs};
 
@@ -11,26 +11,43 @@ const BATCH: i64 = 500;
 const PURGE_EVERY: u32 = 300;
 
 pub fn spawn_background(state: AppState) -> JoinHandle<()> {
+    // Hai vòng riêng: gửi hàng loạt thư chậm không được làm trễ việc nộp bài quá giờ.
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(2));
-        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut round = 0u32;
-        loop {
-            tick.tick().await;
-            if let Err(e) = submit_expired(&state.pool).await {
-                tracing::error!(error = %e, "không đọc được lượt thi quá hạn");
-            }
-            if let Err(e) = run_jobs(&state).await {
-                tracing::error!(error = %e, "không chạy được hàng việc");
-            }
-            if round.is_multiple_of(PURGE_EVERY)
-                && let Err(e) = session::purge_expired(&state.pool).await
-            {
-                tracing::error!(error = %e, "không dọn được dữ liệu quá hạn");
-            }
-            round = round.wrapping_add(1);
-        }
+        tokio::join!(watch_exams(&state), work_queue(&state));
     })
+}
+
+fn ticker() -> Interval {
+    let mut tick = tokio::time::interval(Duration::from_secs(2));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    tick
+}
+
+async fn watch_exams(state: &AppState) {
+    let mut tick = ticker();
+    loop {
+        tick.tick().await;
+        if let Err(e) = submit_expired(&state.pool).await {
+            tracing::error!(error = %e, "không đọc được lượt thi quá hạn");
+        }
+    }
+}
+
+async fn work_queue(state: &AppState) {
+    let mut tick = ticker();
+    let mut round = 0u32;
+    loop {
+        tick.tick().await;
+        if let Err(e) = run_jobs(state).await {
+            tracing::error!(error = %e, "không chạy được hàng việc");
+        }
+        if round.is_multiple_of(PURGE_EVERY)
+            && let Err(e) = session::purge_expired(&state.pool).await
+        {
+            tracing::error!(error = %e, "không dọn được dữ liệu quá hạn");
+        }
+        round = round.wrapping_add(1);
+    }
 }
 
 async fn submit_expired(pool: &PgPool) -> Result<(), StoreError> {

@@ -49,7 +49,9 @@ test("doanh nghiệp nhập Excel 200 dòng: lỗi đúng dòng, sửa rồi m�
   await expect(page.getByText("Còn 4 trong 200 chỗ chưa giao").first()).toBeVisible();
   expect(count("state='invited'")).toBe(196);
   expect(count("state='unassigned'")).toBe(4);
-  expect(Number(sql(`select count(*) from invitations i join seats s on s.id=i.seat_id where s.order_id='${ORDER}'`))).toBe(196);
+  // Thư do việc nền gửi dần sau khi mời, đủ mỗi người đúng một thư.
+  const sent = () => sql(`select count(*)||'/'||count(distinct i.seat_id) from invitations i join seats s on s.id=i.seat_id where s.order_id='${ORDER}'`);
+  await expect.poll(sent, { timeout: 30_000 }).toBe("196/196");
   expect(sql(`select assignee_name from seats where order_id='${ORDER}' and assignee_email='cn-121@thep.example.test'`)).toBe("Nguyễn Thị Mẫu 121");
 
   // Nhập lại đúng file đó: ai đã có chỗ thì báo ở dòng của họ, không mời lần hai.

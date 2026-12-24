@@ -39,13 +39,14 @@ pub async fn enqueue_each(db: &mut PgConnection, kind: &str, payloads: Vec<Value
 }
 
 /// Lấy một việc đến hạn thuộc các loại `kinds` và khóa nó 5 phút.
+/// Thư đặt lại mật khẩu đi trước, vì có người đang chờ.
 pub async fn claim(pool: &PgPool, kinds: &[&str]) -> Result<Option<Job>, StoreError> {
     Ok(sqlx::query_as(
         "update jobs set tries = tries + 1, locked_until = now() + interval '5 minutes'
          where id = (select id from jobs
                      where done_at is null and kind = any($1) and run_at <= now() and tries < $2
                        and (locked_until is null or locked_until < now())
-                     order by run_at, id for update skip locked limit 1)
+                     order by kind <> 'password_reset', run_at, id for update skip locked limit 1)
          returning id, kind, payload",
     )
     .bind(kinds)

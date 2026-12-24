@@ -1,6 +1,6 @@
 {
   "phase": "GD2",
-  "step": "test",
+  "step": "fix",
   "done": [
     "2.1",
     "2.3",
@@ -10,7 +10,14 @@
     "2.4",
     "2.5"
   ],
-  "results": {},
+  "results": {
+    "2-last-seat": "ĐẠT",
+    "2-tenant": "ĐẠT",
+    "2-import": "HỎNG",
+    "2-api": "ĐẠT",
+    "2-schema": "ĐẠT",
+    "2-web": "ĐẠT"
+  },
   "retested": [],
   "finished": [
     "GD0",
