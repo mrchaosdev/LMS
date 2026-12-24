@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{StoreError, audit, authoring, jobs, version, workspace};
 
 fn problem(code: &str, lesson: Option<Uuid>, block: Option<String>, exam: Option<Uuid>) -> Value {
-    json!({ "code": code, "lessonId": lesson, "blockId": block, "examId": exam })
+    json!({ "code": code, "lessonId": lesson, "blockId": block, "examId": exam, "assignmentId": null })
 }
 
 /// Danh sách `VersionProblem`; rỗng là gửi được.
@@ -34,25 +34,70 @@ async fn problems(db: &mut PgConnection, version_id: Uuid) -> Result<Vec<Value>,
         let linked: HashSet<Uuid> = linked.into_iter().collect();
         found.extend(blocks::gaps(&content, &linked).into_iter().map(|(code, block)| problem(code, Some(id), block, None)));
     }
-    let exams: Vec<(Uuid, bool, bool, bool)> = sqlx::query_as(
+    let exams: Vec<(Uuid, bool, bool, bool, bool)> = sqlx::query_as(
         "select x.id,
-                not exists (select 1 from exam_questions q where q.exam_id = x.id),
+                not exists (select 1 from exam_questions q where q.exam_id = x.id)
+                  and not exists (select 1 from exam_draws d where d.exam_id = x.id),
                 not exists (select 1 from criteria c where c.version_id = x.version_id and c.kind = 'exam'
                             and c.config->>'examId' = x.id::text),
                 exists (select 1 from exam_questions q join questions s on s.id = q.question_id
-                        where q.exam_id = x.id and s.retired_at is not null)
+                        where q.exam_id = x.id and s.retired_at is not null),
+                -- Mỗi chủ đề, và mỗi (chủ đề, độ khó), phải đủ câu cho tổng số cần rút.
+                exists (select 1 from (
+                          select d.topic, d.difficulty from exam_draws d where d.exam_id = x.id
+                          union select d.topic, null from exam_draws d where d.exam_id = x.id) g
+                        where (select coalesce(sum(d.count), 0) from exam_draws d
+                               where d.exam_id = x.id and d.topic = g.topic
+                                 and (g.difficulty is null or d.difficulty = g.difficulty))
+                            > (select count(*) from questions q join course_versions v on v.course_id = q.course_id
+                               where v.id = x.version_id and q.topic = g.topic and q.retired_at is null
+                                 and (g.difficulty is null or q.difficulty = g.difficulty)
+                                 and not exists (select 1 from exam_questions f
+                                                 where f.exam_id = x.id and f.question_id = q.id)))
          from exams x where x.version_id = $1 order by x.title, x.id",
     )
     .bind(version_id)
     .fetch_all(&mut *db)
     .await?;
-    for (id, empty, unused, retired) in exams {
-        for (code, bad) in [("exam_no_questions", empty), ("exam_not_used", unused), ("exam_retired_question", retired)] {
+    for (id, empty, unused, retired, small) in exams {
+        let checks = [
+            ("exam_no_questions", empty),
+            ("exam_not_used", unused),
+            ("exam_retired_question", retired),
+            ("exam_pool_small", small),
+        ];
+        for (code, bad) in checks {
             if bad {
                 found.push(problem(code, None, None, Some(id)));
             }
         }
     }
+    let assignments: Vec<(Uuid, bool, bool)> = sqlx::query_as(
+        "select t.id, jsonb_array_length(t.rubric) = 0,
+                not exists (select 1 from criteria c where c.version_id = t.version_id and c.kind = 'assignment'
+                            and c.config->>'assignmentId' = t.id::text)
+         from assignments t where t.version_id = $1 order by t.title, t.id",
+    )
+    .bind(version_id)
+    .fetch_all(&mut *db)
+    .await?;
+    for (id, bare, unused) in assignments {
+        for (code, bad) in [("assignment_no_rubric", bare), ("assignment_not_used", unused)] {
+            if bad {
+                let mut entry = problem(code, None, None, None);
+                entry["assignmentId"] = json!(id);
+                found.push(entry);
+            }
+        }
+    }
+    let unlinked: i64 = sqlx::query_scalar(
+        "select count(*) from criteria c where c.version_id = $1 and c.kind = 'assignment'
+           and not exists (select 1 from assignments t where t.version_id = $1 and t.id::text = c.config->>'assignmentId')",
+    )
+    .bind(version_id)
+    .fetch_one(&mut *db)
+    .await?;
+    found.extend((0..unlinked).map(|_| problem("criterion_assignment_missing", None, None, None)));
     let (no_criteria, dangling): (bool, i64) = sqlx::query_as(
         "select not exists (select 1 from criteria c where c.version_id = v.id),
                 (select count(*) from criteria c where c.version_id = v.id and c.kind = 'exam'

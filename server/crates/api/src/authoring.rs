@@ -169,6 +169,7 @@ pub struct CriterionInput {
     required: bool,
     min_percent: Option<i32>,
     exam_id: Option<Uuid>,
+    assignment_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -188,7 +189,7 @@ fn criteria(items: Vec<CriterionInput>) -> Result<Vec<version::Criterion>, Probl
         let label = text(&item.label, 1, 200, "label", "")
             .map_err(|_| invalid("label", "Tên điều kiện từ 1 đến 200 ký tự."))?
             .to_owned();
-        if !["lessons", "attendance", "practical", "exam", "manual"].contains(&item.kind.as_str()) {
+        if !["lessons", "attendance", "practical", "exam", "manual", "assignment"].contains(&item.kind.as_str()) {
             return Err(invalid("kind", "Loại điều kiện không tồn tại."));
         }
         if item.min_percent.is_some_and(|p| item.kind != "attendance" || !(1..=100).contains(&p)) {
@@ -196,6 +197,9 @@ fn criteria(items: Vec<CriterionInput>) -> Result<Vec<version::Criterion>, Probl
         }
         if item.exam_id.is_some() != (item.kind == "exam") {
             return Err(invalid("examId", "Chỉ điều kiện bài thi trỏ tới bài thi, và bắt buộc."));
+        }
+        if item.assignment_id.is_some() != (item.kind == "assignment") {
+            return Err(invalid("assignmentId", "Chỉ điều kiện bài nộp trỏ tới bài nộp, và bắt buộc."));
         }
         if ["lessons", "attendance"].contains(&item.kind.as_str()) && checked.iter().any(|c| c.kind == item.kind) {
             return Err(invalid("kind", "Loại điều kiện này tối đa một."));
@@ -210,6 +214,7 @@ fn criteria(items: Vec<CriterionInput>) -> Result<Vec<version::Criterion>, Probl
             required: item.required,
             min_percent: item.min_percent,
             exam_id: item.exam_id,
+            assignment_id: item.assignment_id,
         });
     }
     Ok(checked)

@@ -171,7 +171,7 @@ async fn recount(db: &mut PgConnection, class_id: Uuid) -> Result<(), StoreError
     .bind(class_id)
     .fetch_all(&mut *db)
     .await?;
-    evidence::from_attendance(db, &active).await
+    evidence::from_attendance(db, &active, false).await
 }
 
 async fn audit_session(

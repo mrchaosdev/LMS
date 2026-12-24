@@ -1,10 +1,32 @@
 //! Nộp và chấm. Mỗi lượt được khóa rồi chấm trọn trong một transaction.
 use lms_domain::exam::grade_objective;
 use sqlx::{PgConnection, PgPool, types::Json};
+use serde_json::Value;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{StoreError, evidence};
+
+/// `Result.topics` của lượt `a`: chủ đề yếu nhất trước.
+macro_rules! topics {
+    () => {
+        "(select coalesce(jsonb_agg(jsonb_build_object('topic', t.topic, 'points', t.points, 'maxPoints', t.max_points)
+                  order by t.points::numeric / t.max_points, t.topic), '[]'::jsonb)
+           from (select q.topic, sum(coalesce(an.points, 0)) as points, sum(aq.points) as max_points
+                 from attempt_questions aq join questions q on q.id = aq.question_id
+                 left join answers an on an.attempt_id = aq.attempt_id and an.question_id = aq.question_id
+                 where aq.attempt_id = a.id group by q.topic) t)"
+    };
+}
+
+/// `Result.canAppeal` của lượt `a`.
+macro_rules! can_appeal {
+    () => {
+        "(a.status = 'graded' and coalesce(a.graded_at, a.submitted_at) > now() - interval '7 days'
+           and not exists (select 1 from learner_requests lr where lr.attempt_id = a.id and lr.state <> 'cancelled'))"
+    };
+}
+pub(crate) use {can_appeal, topics};
 
 #[derive(sqlx::FromRow)]
 pub struct Outcome {
@@ -14,6 +36,8 @@ pub struct Outcome {
     pub score: Option<i32>,
     pub max_score: i32,
     pub pass_percent: i32,
+    pub topics: Value,
+    pub can_appeal: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -55,15 +79,22 @@ pub async fn submit(pool: &PgPool, user_id: Uuid, attempt_id: Uuid) -> Result<Ou
         grade(&mut tx, attempt_id, false).await?;
     }
     // Điểm do người chấm chỉ hiện cho học viên sau khi công bố.
-    let outcome = sqlx::query_as(
+    let outcome = sqlx::query_as(concat!(
         "select a.id as attempt_id, a.status::text as status, a.submitted_at, a.max_score, x.pass_percent,
                 case when a.graded_by is null or exists (select 1 from decisions d where d.enrollment_id = e.id)
-                     then a.score end as score
+                     then a.score end as score,
+                case when a.status = 'graded' and (a.graded_by is null
+                          or exists (select 1 from decisions d where d.enrollment_id = e.id))
+                     then ",
+        topics!(),
+        " else '[]'::jsonb end as topics, ",
+        can_appeal!(),
+        " as can_appeal
          from attempts a
          join exams x on x.id = a.exam_id
          join enrollments e on e.id = a.enrollment_id
-         where a.id = $2 and e.user_id = $1",
-    )
+         where a.id = $2 and e.user_id = $1"
+    ))
     .bind(user_id)
     .bind(attempt_id)
     .fetch_one(&mut *tx)
@@ -165,7 +196,7 @@ pub(crate) async fn grade(conn: &mut PgConnection, attempt_id: Uuid, auto: bool)
     .execute(&mut *conn)
     .await?;
     if !pending {
-        evidence::from_exam(conn, attempt_id).await?;
+        evidence::from_exam(conn, attempt_id, false).await?;
     }
     Ok(())
 }

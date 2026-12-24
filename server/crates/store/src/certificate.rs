@@ -106,6 +106,21 @@ pub async fn reissue(pool: &PgPool, actor: Uuid, code: &str, full_name: &str, re
     if !valid {
         return Err(StoreError::Conflict);
     }
+    let new_code = replace(&mut tx, actor, id, full_name, reason).await?;
+    let view = public_view(&mut tx, &new_code).await?;
+    tx.commit().await?;
+    Ok(view)
+}
+
+/// Bản đang hiệu lực `id` được thay bằng bản mang tên `full_name`. Người gọi đã kiểm quyền và khóa dòng.
+/// Trả mã công khai mới.
+pub(crate) async fn replace(
+    db: &mut PgConnection,
+    actor: Uuid,
+    id: Uuid,
+    full_name: &str,
+    reason: &str,
+) -> Result<String, StoreError> {
     // Một lệnh: khóa ngoại `replaced_by` chỉ kiểm khi cả hai dòng đã có.
     let (new_id, new_code): (Uuid, String) = sqlx::query_as(
         "with next as (select gen_random_uuid() as id),
@@ -119,7 +134,7 @@ pub async fn reissue(pool: &PgPool, actor: Uuid, code: &str, full_name: &str, re
     .bind(reason)
     .bind(actor)
     .bind(full_name)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *db)
     .await?;
     sqlx::query(
         "insert into recertification_notices (certificate_id, days_before, sent_at)
@@ -127,11 +142,9 @@ pub async fn reissue(pool: &PgPool, actor: Uuid, code: &str, full_name: &str, re
     )
     .bind(id)
     .bind(new_id)
-    .execute(&mut *tx)
+    .execute(&mut *db)
     .await?;
     let detail = json!({ "replacedBy": new_id, "reason": reason });
-    audit::record(&mut tx, Some(actor), None, "certificate.reissued", "certificate", &id.to_string(), detail).await?;
-    let view = public_view(&mut tx, &new_code).await?;
-    tx.commit().await?;
-    Ok(view)
+    audit::record(db, Some(actor), None, "certificate.reissued", "certificate", &id.to_string(), detail).await?;
+    Ok(new_code)
 }

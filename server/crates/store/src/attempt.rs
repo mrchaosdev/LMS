@@ -1,6 +1,6 @@
 //! Bắt đầu lượt thi và đọc lượt thi. Không hàm nào ở đây đưa `answer_key` ra ngoài.
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -91,12 +91,14 @@ pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: U
     }
 
     // Đề chưa có câu hỏi thì coi như chưa có đề.
+    // Hạn nộp do máy chủ tính, kể cả giờ thêm. `max_score` ghi đúng sau khi chụp đề.
     let attempt_id: Uuid = sqlx::query_scalar(
         "insert into attempts (exam_id, enrollment_id, number, deadline_at, max_score)
-         select x.id, $2, $3, now() + make_interval(mins => x.duration_minutes), sum(eq.points)::int
-         from exams x join exam_questions eq on eq.exam_id = x.id
+         select x.id, $2, $3, now() + make_interval(secs => x.duration_minutes * 60
+                  * (100 + coalesce((select ac.extra_percent from accommodations ac where ac.enrollment_id = $2), 0))
+                  / 100.0), 1
+         from exams x
          where x.id = $1
-         group by x.id
          returning id",
     )
     .bind(exam_id)
@@ -116,8 +118,56 @@ pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: U
     .bind(exam_id)
     .execute(&mut *tx)
     .await?;
+    draw(&mut tx, attempt_id, exam_id).await?;
+    // Đề không chụp được câu nào thì coi như chưa có đề.
+    let sized = sqlx::query(
+        "update attempts set max_score = t.total
+         from (select sum(points)::int as total from attempt_questions where attempt_id = $1) t
+         where id = $1 and t.total > 0",
+    )
+    .bind(attempt_id)
+    .execute(&mut *tx)
+    .await?;
+    if sized.rows_affected() == 0 {
+        return Err(StoreError::NotFound);
+    }
     tx.commit().await?;
     Ok(Started { attempt_id, created: true })
+}
+
+/// Rút câu ngẫu nhiên theo từng dòng của đề, không trùng câu đã có. Đề đã rút cố định cho lượt này.
+/// Ngân hàng thiếu (câu ngừng dùng sau khi công bố) thì rút được bao nhiêu lấy bấy nhiêu.
+async fn draw(db: &mut PgConnection, attempt_id: Uuid, exam_id: Uuid) -> Result<(), StoreError> {
+    let draws: Vec<(i32,)> = sqlx::query_as("select position from exam_draws where exam_id = $1 order by position")
+        .bind(exam_id)
+        .fetch_all(&mut *db)
+        .await?;
+    for (position,) in draws {
+        sqlx::query(
+            "insert into attempt_questions (attempt_id, question_id, position, points, kind, prompt, options, answer_key)
+             select $1, p.id,
+                    (select coalesce(max(position), 0) from attempt_questions where attempt_id = $1)
+                      + row_number() over ()::int,
+                    p.points, p.kind, p.prompt, p.options, p.answer_key
+             from (select q.id, d.points, q.kind, q.prompt, q.options, q.answer_key
+                   from exam_draws d
+                   join exams x on x.id = d.exam_id
+                   join course_versions v on v.id = x.version_id
+                   join questions q on q.course_id = v.course_id and q.topic = d.topic and q.retired_at is null
+                        and (d.difficulty is null or q.difficulty = d.difficulty)
+                   where d.exam_id = $2 and d.position = $3
+                     and not exists (select 1 from attempt_questions h where h.attempt_id = $1 and h.question_id = q.id)
+                     and not exists (select 1 from exam_questions f where f.exam_id = $2 and f.question_id = q.id)
+                   order by random()
+                   limit (select count from exam_draws where exam_id = $2 and position = $3)) p",
+        )
+        .bind(attempt_id)
+        .bind(exam_id)
+        .bind(position)
+        .execute(&mut *db)
+        .await?;
+    }
+    Ok(())
 }
 
 /// Lượt thi của chính `user_id` kèm câu hỏi và đáp án đã lưu.

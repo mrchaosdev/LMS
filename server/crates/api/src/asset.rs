@@ -71,7 +71,7 @@ fn office(path: &Path) -> Option<Kind> {
 }
 
 /// Loại thật của tệp; `None` khi không khớp loại người gửi khai.
-fn sniff(path: &Path, kind: &str) -> io::Result<Option<Kind>> {
+pub(crate) fn sniff(path: &Path, kind: &str) -> io::Result<Option<Kind>> {
     // Phụ đề tối đa 1 MB nên đọc trọn; loại khác chỉ cần đầu tệp.
     let wanted = if kind == "captions" { MB } else { 512 };
     let mut head = Vec::new();

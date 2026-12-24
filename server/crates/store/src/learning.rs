@@ -4,10 +4,10 @@ use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::{StoreError, audit, evidence};
+use crate::{StoreError, audit, evidence, video};
 
 #[derive(sqlx::FromRow)]
-struct Lesson {
+pub(crate) struct Lesson {
     title: String,
     chapter: String,
     minutes: Option<i32>,
@@ -18,13 +18,13 @@ struct Lesson {
 
 /// Cách khóa ghi danh: người ghi tiến độ giữ khóa chia sẻ, hoàn thành bài giữ khóa đủ để ghi bằng chứng.
 #[derive(Clone, Copy)]
-enum Lock {
+pub(crate) enum Lock {
     Share,
     Update,
 }
 
 /// Bài của đúng phiên bản lớp mà `user_id` đang ghi danh. Chuyển lớp và rút đợi hết transaction.
-async fn lesson(
+pub(crate) async fn lesson(
     db: &mut PgConnection,
     user_id: Uuid,
     enrollment_id: Uuid,
@@ -110,16 +110,18 @@ pub async fn open(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id: 
     .bind(lesson_id)
     .fetch_one(&mut *tx)
     .await?;
+    let videos = video::of_lesson(&mut tx, enrollment_id, lesson_id, &blocks).await?;
     tx.commit().await?;
     let results: Map<String, Value> = blocks
         .iter()
-        .filter_map(play::question)
+        .flat_map(play::questions)
         .filter_map(|q| result(&q, &answers).map(|r| (q.id.clone(), json!(r))))
         .collect();
     let shown: Vec<Value> = blocks.iter().filter_map(play::public).collect();
     Ok(json!({
         "id": lesson_id, "title": lesson.title, "chapter": lesson.chapter, "minutes": lesson.minutes,
         "blocks": shown, "assets": assets, "lastBlock": last_block, "answers": results, "completedAt": completed_at,
+        "videos": videos,
     }))
 }
 
@@ -165,7 +167,7 @@ pub async fn answer(
     let (_, blocks) = lesson(&mut tx, user_id, enrollment_id, lesson_id, Lock::Share).await?;
     let question = blocks
         .iter()
-        .filter_map(play::question)
+        .flat_map(play::questions)
         .find(|q| q.id == block_id)
         .ok_or(StoreError::Invalid { field: "blockId", message: "Bài không có câu này." })?;
     let (answers, ..) = progress(&mut tx, enrollment_id, lesson_id).await?;
@@ -204,15 +206,16 @@ pub async fn complete(
     if let Some(at) = completed_at {
         return Ok(at);
     }
-    let unfinished: Vec<(String, &'static str)> = blocks
+    let mut unfinished: Vec<(String, &'static str)> = blocks
         .iter()
-        .filter_map(play::question)
+        .flat_map(play::questions)
         .filter_map(|q| match saved(&answers, &q.id) {
             None => Some((q.id, "Cần trả lời câu này.")),
             Some((_, false, _)) if q.must_pass => Some((q.id, "Cần trả lời đúng câu này.")),
             Some(_) => None,
         })
         .collect();
+    unfinished.extend(video::short_of(&mut tx, enrollment_id, lesson_id, &blocks).await?);
     if !unfinished.is_empty() {
         return Err(StoreError::Unfinished(unfinished));
     }

@@ -87,6 +87,17 @@ pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: &[Uui
         .bind(actor)
         .execute(&mut *tx)
         .await?;
+    issue(&mut tx, &ids, actor).await?;
+    let detail = json!({ "released": ids.len(), "held": held.len(), "enrollmentIds": ids });
+    audit::record(&mut tx, Some(actor), None, "results.released", "class", &class_id.to_string(), detail).await?;
+    let mails = ids.iter().map(|id| json!({ "enrollment_id": id })).collect();
+    jobs::enqueue_each(&mut tx, jobs::CERTIFICATE_ISSUED, mails).await?;
+    tx.commit().await?;
+    Ok(Released { released: ids.len(), held: held.len() })
+}
+
+/// Cấp chứng chỉ cho các ghi danh đã có quyết định đạt.
+pub(crate) async fn issue(db: &mut PgConnection, ids: &[Uuid], actor: Uuid) -> Result<(), StoreError> {
     // 122 bit ngẫu nhiên, không đoán được.
     sqlx::query(
         "insert into certificates (public_code, enrollment_id, issued_by, expires_on)
@@ -98,14 +109,9 @@ pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: &[Uui
          join course_versions v on v.id = cl.version_id
          join courses co on co.id = v.course_id",
     )
-    .bind(&ids)
+    .bind(ids)
     .bind(actor)
-    .execute(&mut *tx)
+    .execute(db)
     .await?;
-    let detail = json!({ "released": ids.len(), "held": held.len(), "enrollmentIds": ids });
-    audit::record(&mut tx, Some(actor), None, "results.released", "class", &class_id.to_string(), detail).await?;
-    let mails = ids.iter().map(|id| json!({ "enrollment_id": id })).collect();
-    jobs::enqueue_each(&mut tx, jobs::CERTIFICATE_ISSUED, mails).await?;
-    tx.commit().await?;
-    Ok(Released { released: ids.len(), held: held.len() })
+    Ok(())
 }

@@ -27,6 +27,11 @@ impl Problem {
         self.fields.push((key.into(), message));
         self
     }
+    /// Câu lỗi đầu tiên, cho bản xem trước theo dòng.
+    pub(crate) fn first_message(&self) -> &str {
+        self.fields.first().map_or(&self.title, |(_, message)| message)
+    }
+
     pub const fn unauthenticated() -> Self {
         Self::new(StatusCode::UNAUTHORIZED, "unauthenticated", "Phiên đã hết hạn. Đăng nhập lại để tiếp tục.")
     }
@@ -82,6 +87,11 @@ impl From<StoreError> for Problem {
             StoreError::Invalid { field, message } => Self::invalid().with_field(field, message),
             StoreError::Field(key, message) => Self::invalid().with_key(key, message),
             StoreError::Forbidden => Self::forbidden(),
+            StoreError::SubmissionClosed => Self::new(
+                StatusCode::CONFLICT,
+                "submission_closed",
+                "Bài đang chờ chấm, đã đạt, đã nộp hoặc hết lượt.",
+            ),
             StoreError::Unfinished(blocks) => {
                 let mut problem = Self::invalid();
                 problem.fields = blocks.into_iter().map(|(id, message)| (format!("blocks.{id}").into(), message)).collect();

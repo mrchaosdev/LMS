@@ -18,14 +18,21 @@ pub(crate) async fn view(db: &mut PgConnection, actor: Uuid, version: &authoring
                        order by l.position) as lessons
                     from lessons l where l.version_id = v.id group by l.chapter) ch),
            'exams', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title,
-                       'questions', (select count(*) from exam_questions q where q.exam_id = x.id),
-                       'points', (select coalesce(sum(q.points), 0) from exam_questions q where q.exam_id = x.id),
+                       'questions', (select count(*) from exam_questions q where q.exam_id = x.id)
+                          + (select coalesce(sum(d.count), 0) from exam_draws d where d.exam_id = x.id),
+                       'points', (select coalesce(sum(q.points), 0) from exam_questions q where q.exam_id = x.id)
+                          + (select coalesce(sum(d.count * d.points), 0) from exam_draws d where d.exam_id = x.id),
                        'durationMinutes', x.duration_minutes, 'passPercent', x.pass_percent,
                        'maxAttempts', x.max_attempts) order by x.title, x.id), '[]'::jsonb)
                      from exams x where x.version_id = v.id),
+           'assignments', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title,
+                       'points', (select coalesce(sum((r->>'maxPoints')::int), 0) from jsonb_array_elements(t.rubric) r),
+                       'passPercent', t.pass_percent, 'peerReviews', t.peer_reviews) order by t.title, t.id), '[]'::jsonb)
+                     from assignments t where t.version_id = v.id),
            'criteria', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'position', k.position,
                           'label', k.label, 'kind', k.kind, 'required', k.required,
-                          'minPercent', (k.config->>'minPercent')::int, 'examId', k.config->>'examId')
+                          'minPercent', (k.config->>'minPercent')::int, 'examId', k.config->>'examId',
+                          'assignmentId', k.config->>'assignmentId')
                           order by k.position), '[]'::jsonb)
                         from criteria k where k.version_id = v.id),
            'openComments', (select count(*) from review_comments r where r.version_id = v.id and r.resolved_at is null),
@@ -122,7 +129,7 @@ pub async fn save_outline(
     Ok(view)
 }
 
-/// Đã qua kiểm ở `api`: `min_percent` chỉ có ở `attendance`, `exam_id` chỉ và luôn có ở `exam`.
+/// Đã qua kiểm ở `api`: `min_percent` chỉ có ở `attendance`; `exam_id`, `assignment_id` chỉ và luôn có ở loại đó.
 pub struct Criterion {
     pub id: Option<Uuid>,
     pub label: String,
@@ -130,6 +137,7 @@ pub struct Criterion {
     pub required: bool,
     pub min_percent: Option<i32>,
     pub exam_id: Option<Uuid>,
+    pub assignment_id: Option<Uuid>,
 }
 
 /// Thay cả danh sách theo thứ tự gửi. Điều kiện giữ `id` thì giữ `lineage_id`.
@@ -150,6 +158,10 @@ pub async fn save_criteria(
         .bind(version_id)
         .fetch_all(&mut *tx)
         .await?;
+    let assignments: Vec<Uuid> = sqlx::query_scalar("select id from assignments where version_id = $1")
+        .bind(version_id)
+        .fetch_all(&mut *tx)
+        .await?;
     for (position, item) in (1_i32..).zip(items) {
         let invalid = |field: &str, message| StoreError::Field(format!("items.{}.{field}", position - 1), message);
         let lineage = match item.id {
@@ -159,11 +171,14 @@ pub async fn save_criteria(
         if item.exam_id.is_some_and(|x| !exams.contains(&x)) {
             return Err(invalid("examId", "Bài thi không thuộc bản này."));
         }
+        if item.assignment_id.is_some_and(|x| !assignments.contains(&x)) {
+            return Err(invalid("assignmentId", "Bài nộp không thuộc bản này."));
+        }
         sqlx::query(
             "insert into criteria (id, lineage_id, version_id, position, label, kind, required, config)
              values (coalesce($1, gen_random_uuid()), coalesce($2, gen_random_uuid()), $3, $4, $5,
                      $6::criterion_kind, $7,
-                     jsonb_strip_nulls(jsonb_build_object('minPercent', $8::int, 'examId', $9::uuid)))",
+                     jsonb_strip_nulls(jsonb_build_object('minPercent', $8::int, 'examId', $9::uuid, 'assignmentId', $10::uuid)))",
         )
         .bind(item.id)
         .bind(lineage)
@@ -174,6 +189,7 @@ pub async fn save_criteria(
         .bind(item.required)
         .bind(item.min_percent)
         .bind(item.exam_id)
+        .bind(item.assignment_id)
         .execute(&mut *tx)
         .await?;
     }

@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::{
     Paging, StoreError, audit, evidence,
-    grading::Outcome,
+    grading::{Outcome, can_appeal, topics},
     staff::{self, Role},
 };
 
@@ -126,18 +126,22 @@ pub async fn grade(pool: &PgPool, actor: Uuid, attempt_id: Uuid, grades: &[(Uuid
     .bind(points)
     .execute(&mut *tx)
     .await?;
-    let outcome: Outcome = sqlx::query_as(
+    let outcome: Outcome = sqlx::query_as(concat!(
         "update attempts a set status = 'graded', graded_by = $2, graded_at = now(),
                 score = (select coalesce(sum(points), 0)::int from answers where attempt_id = a.id)
          from exams x
          where a.id = $1 and x.id = a.exam_id
-         returning a.id as attempt_id, a.status::text as status, a.submitted_at, a.score, a.max_score, x.pass_percent",
-    )
+         returning a.id as attempt_id, a.status::text as status, a.submitted_at, a.score, a.max_score, x.pass_percent, ",
+        topics!(),
+        " as topics, ",
+        can_appeal!(),
+        " as can_appeal"
+    ))
     .bind(attempt_id)
     .bind(actor)
     .fetch_one(&mut *tx)
     .await?;
-    evidence::from_exam(&mut tx, attempt_id).await?;
+    evidence::from_exam(&mut tx, attempt_id, false).await?;
     let detail = json!({ "score": outcome.score, "maxScore": outcome.max_score });
     audit::record(&mut tx, Some(actor), None, "attempt.graded", "attempt", &attempt_id.to_string(), detail).await?;
     tx.commit().await?;

@@ -48,6 +48,8 @@ pub struct Outcome {
     score: Option<i32>,
     max_score: i32,
     passed: Option<bool>,
+    topics: serde_json::Value,
+    can_appeal: bool,
 }
 
 pub async fn start(
@@ -87,6 +89,8 @@ impl From<grading::Outcome> for Outcome {
             score: o.score,
             max_score: o.max_score,
             passed: o.score.map(|s| passed(s, o.max_score, o.pass_percent)),
+            topics: o.topics,
+            can_appeal: o.can_appeal,
         }
     }
 }

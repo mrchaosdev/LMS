@@ -146,7 +146,7 @@ pub async fn set_owner(
 
 /// Chép bài, tệp của bài, bài thi, câu trong đề và điều kiện; `lineage_id` giữ nguyên.
 async fn copy_content(db: &mut PgConnection, from: Uuid, to: Uuid) -> Result<(), StoreError> {
-    const COPIES: [&str; 5] = [
+    const COPIES: [&str; 7] = [
         "insert into lessons (version_id, chapter, position, title, required, blocks, scorm_package_id, minutes, lineage_id)
          select $2, chapter, position, title, required, blocks, scorm_package_id, minutes, lineage_id
          from lessons where version_id = $1",
@@ -162,13 +162,27 @@ async fn copy_content(db: &mut PgConnection, from: Uuid, to: Uuid) -> Result<(),
          join exam_questions q on q.exam_id = o.id
          join exams n on n.version_id = $2 and n.lineage_id = o.lineage_id
          where o.version_id = $1",
+        "insert into exam_draws (exam_id, position, topic, difficulty, count, points)
+         select n.id, d.position, d.topic, d.difficulty, d.count, d.points from exams o
+         join exam_draws d on d.exam_id = o.id
+         join exams n on n.version_id = $2 and n.lineage_id = o.lineage_id
+         where o.version_id = $1",
+        "insert into assignments (version_id, lineage_id, title, instructions, template_id, rubric, pass_percent,
+             max_submissions, due_days, peer_reviews)
+         select $2, lineage_id, title, instructions, template_id, rubric, pass_percent, max_submissions, due_days,
+             peer_reviews
+         from assignments where version_id = $1",
         "insert into criteria (version_id, position, label, kind, required, config, lineage_id)
          select $2, c.position, c.label, c.kind, c.required,
-                case when n.id is null then c.config else jsonb_set(c.config, '{examId}', to_jsonb(n.id::text)) end,
+                c.config
+                  || case when n.id is null then '{}'::jsonb else jsonb_build_object('examId', n.id) end
+                  || case when t.id is null then '{}'::jsonb else jsonb_build_object('assignmentId', t.id) end,
                 c.lineage_id
          from criteria c
          left join exams o on o.version_id = $1 and o.id::text = c.config->>'examId'
          left join exams n on n.version_id = $2 and n.lineage_id = o.lineage_id
+         left join assignments p on p.version_id = $1 and p.id::text = c.config->>'assignmentId'
+         left join assignments t on t.version_id = $2 and t.lineage_id = p.lineage_id
          where c.version_id = $1",
     ];
     for sql in COPIES {
@@ -227,9 +241,10 @@ pub async fn delete_draft(pool: &PgPool, actor: Uuid, version_id: Uuid) -> Resul
         StoreError::NotFound => StoreError::Conflict,
         other => other,
     })?;
-    const CONTENT: [&str; 4] = [
+    const CONTENT: [&str; 5] = [
         "delete from criteria where version_id = $1",
         "delete from exams where version_id = $1",
+        "delete from assignments where version_id = $1",
         "delete from lessons where version_id = $1",
         "delete from course_versions where id = $1",
     ];

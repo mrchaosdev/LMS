@@ -130,7 +130,16 @@ async fn carry_over(db: &mut PgConnection, old: Uuid, new: Uuid) -> Result<(), S
     .bind(new)
     .fetch_one(&mut *db)
     .await?;
-    if both_open {
+    let both_submitting: bool = sqlx::query_scalar(
+        "select exists (select 1 from submissions a join submissions b on b.assignment_id = a.assignment_id
+                        where a.enrollment_id = $1 and b.enrollment_id = $2
+                          and a.state in ('draft', 'submitted') and b.state in ('draft', 'submitted'))",
+    )
+    .bind(old)
+    .bind(new)
+    .fetch_one(&mut *db)
+    .await?;
+    if both_open || both_submitting {
         return Err(StoreError::Conflict);
     }
     // Lượt thi chuyển theo người, để không được thêm lượt và bài chờ chấm không mất.
@@ -163,6 +172,24 @@ async fn carry_over(db: &mut PgConnection, old: Uuid, new: Uuid) -> Result<(), S
     .bind(new)
     .execute(&mut *db)
     .await?;
+    // Bài nộp, video và giờ thêm đi theo người; ghi chú gắn với người và bài nên tự còn.
+    const MOVED: [&str; 4] = [
+        "update submissions set enrollment_id = $2, number = number + coalesce((select max(x.number) from submissions x
+             where x.enrollment_id = $2 and x.assignment_id = submissions.assignment_id), 0)
+         where enrollment_id = $1",
+        "insert into video_progress (enrollment_id, lesson_id, block_id, position_seconds, watched, updated_at)
+         select $2, lesson_id, block_id, position_seconds, watched, updated_at
+         from video_progress where enrollment_id = $1 on conflict do nothing",
+        "insert into accommodations (enrollment_id, extra_percent, reason, approved_by, approved_at)
+         select $2, extra_percent, reason, approved_by, approved_at
+         from accommodations where enrollment_id = $1 on conflict do nothing",
+        // Yêu cầu đang mở đi cùng bài của nó; học bù gắn với buổi của lớp cũ nên ở lại.
+        "update learner_requests set enrollment_id = $2
+         where enrollment_id = $1 and state = 'open' and kind not in ('makeup', 'extension')",
+    ];
+    for sql in MOVED {
+        sqlx::query(sql).bind(old).bind(new).execute(&mut *db).await?;
+    }
     // Chuyên cần tính lại theo buổi của lớp mới; chỉ miễn chuyên cần là mang theo.
     sqlx::query(
         "insert into evidence (enrollment_id, criterion_id, status, detail, reason, recorded_by, recorded_at)
@@ -175,7 +202,7 @@ async fn carry_over(db: &mut PgConnection, old: Uuid, new: Uuid) -> Result<(), S
     .bind(new)
     .execute(&mut *db)
     .await?;
-    evidence::from_attendance(db, &[new]).await
+    evidence::from_attendance(db, &[new], false).await
 }
 
 /// Trả ghi danh ở lớp mới. Chỗ doanh nghiệp đi theo người, vẫn thuộc đơn cũ.

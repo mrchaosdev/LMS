@@ -3,7 +3,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{Paging, StoreError};
+use crate::{Paging, StoreError, grading::{can_appeal, topics}};
 
 /// `MyEnrollment` của ghi danh `e`, lớp `cl`.
 macro_rules! summary {
@@ -84,7 +84,13 @@ pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result
                                    'submittedAt', ",
         utc!("a.submitted_at"),
         ", 'maxScore', a.max_score, 'score', shown.score,
-                                   'passed', shown.score::bigint * 100 >= a.max_score::bigint * x.pass_percent)
+                                   'passed', shown.score::bigint * 100 >= a.max_score::bigint * x.pass_percent,
+                                   'topics', case when a.status = 'graded' and shown.score is not null then ",
+        topics!(),
+        " else '[]'::jsonb end,
+                                   'canAppeal', ",
+        can_appeal!(),
+        ")
                                  from attempts a
                                  cross join lateral (select case when a.graded_by is null or exists
                                      (select 1 from decisions d where d.enrollment_id = e.id)
@@ -100,7 +106,23 @@ pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result
                             join course_requirements rq on rq.course_id = rv.course_id
                             join courses rc on rc.id = rq.requires_id
                             where rv.id = cl.version_id),
-           'extraPercent', (select ac.extra_percent from accommodations ac where ac.enrollment_id = e.id))
+           'extraPercent', (select ac.extra_percent from accommodations ac where ac.enrollment_id = e.id),
+           'assignments', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title,
+                        'dueAt', ",
+        utc!("(e.created_at + make_interval(days => t.due_days))"),
+        ",
+                        'state', case when n.passed then 'passed' else coalesce(
+                            case n.last when 'graded' then 'failed' else n.last end, 'none') end,
+                        'submissionsLeft', greatest(t.max_submissions - n.sent, 0)) order by t.title, t.id), '[]'::jsonb)
+                     from assignments t
+                     cross join lateral (
+                       select count(*) filter (where s.state <> 'draft') as sent,
+                              coalesce(bool_or(s.passed), false) as passed,
+                              (array_agg(s.state::text order by s.number desc))[1] as last
+                       from submissions s where s.assignment_id = t.id and s.enrollment_id = e.id) n
+                     where t.version_id = cl.version_id),
+           'canAskExtension', cl.kind = 'self_paced' and cl.cancelled_at is null
+                and coalesce(e.expires_at > now() - interval '30 days', false))
          from enrollments e join classes cl on cl.id = e.class_id
          where e.id = $2 and e.user_id = $1 and e.withdrawn_at is null"
     ))

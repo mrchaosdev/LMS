@@ -92,7 +92,7 @@ pub async fn save_attendance(
     .bind(actor)
     .execute(&mut *tx)
     .await?;
-    from_attendance(&mut tx, enrollments).await?;
+    from_attendance(&mut tx, enrollments, false).await?;
     let detail = json!({ "classId": class_id, "entries": enrollments.len() });
     audit::record(&mut tx, Some(actor), None, "attendance.saved", "class_session", &session_id.to_string(), detail)
         .await?;
@@ -100,8 +100,9 @@ pub async fn save_attendance(
     Ok(())
 }
 
-/// Tính lại chuyên cần; chỉ thêm dòng khi trạng thái đổi. Miễn và kết quả đã công bố giữ nguyên.
-pub(crate) async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid]) -> Result<(), StoreError> {
+/// Tính lại chuyên cần; chỉ thêm dòng khi trạng thái đổi. Miễn, "đạt" do người ghi và kết quả đã công bố giữ
+/// nguyên. `appeal` là đang xử lý yêu cầu: được ghi cả sau công bố nhưng chỉ ghi "đạt".
+pub(crate) async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid], appeal: bool) -> Result<(), StoreError> {
     sqlx::query(
         "insert into evidence (enrollment_id, criterion_id, status, detail)
          select e.id, c.id, n.status, jsonb_build_object('present', t.present, 'total', t.total)
@@ -115,13 +116,15 @@ pub(crate) async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid])
          cross join lateral (
            select (case when t.present * 100 >= t.total * coalesce((c.config->>'minPercent')::numeric, 100)
                         then 'met' else 'missing' end)::evidence_status as status) n
-         left join lateral (select v.status from evidence v where v.enrollment_id = e.id and v.criterion_id = c.id
-                            order by v.id desc limit 1) now on true
+         left join lateral (select v.status, v.recorded_by from evidence v
+                            where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true
          where e.id = any($1) and e.withdrawn_at is null and cl.cancelled_at is null and t.total > 0 and now.status is distinct from n.status
            and now.status is distinct from 'exempt'::evidence_status
-           and not exists (select 1 from decisions d where d.enrollment_id = e.id)",
+           and not coalesce(now.status = 'met' and now.recorded_by is not null, false)
+           and case when $2 then n.status = 'met' else not exists (select 1 from decisions d where d.enrollment_id = e.id) end",
     )
     .bind(enrollments)
+    .bind(appeal)
     .execute(db)
     .await?;
     Ok(())
@@ -155,7 +158,7 @@ pub(crate) async fn from_lessons(db: &mut PgConnection, enrollment_id: Uuid) -> 
 }
 
 /// Kết quả tốt nhất đã chấm của đề trong lượt `attempt_id`. Người gọi đang giữ khóa ghi danh.
-pub(crate) async fn from_exam(db: &mut PgConnection, attempt_id: Uuid) -> Result<(), StoreError> {
+pub(crate) async fn from_exam(db: &mut PgConnection, attempt_id: Uuid, appeal: bool) -> Result<(), StoreError> {
     sqlx::query(
         "insert into evidence (enrollment_id, criterion_id, status, detail)
          select e.id, c.id, (case when best.ok then 'met' else 'failed' end)::evidence_status,
@@ -169,14 +172,45 @@ pub(crate) async fn from_exam(db: &mut PgConnection, attempt_id: Uuid) -> Result
            select a.score, a.max_score, a.score::bigint * 100 >= a.max_score::bigint * x.pass_percent as ok
            from attempts a where a.exam_id = x.id and a.enrollment_id = e.id and a.status = 'graded'
            order by ok desc, a.score::numeric / a.max_score desc limit 1) best
-         left join lateral (select v.status, v.detail from evidence v
+         left join lateral (select v.status, v.detail, v.recorded_by from evidence v
                             where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true
          where this.id = $1 and e.withdrawn_at is null and cl.cancelled_at is null and now.status is distinct from 'exempt'::evidence_status
            and (now.status is distinct from (case when best.ok then 'met' else 'failed' end)::evidence_status
                 or now.detail is distinct from jsonb_build_object('score', best.score, 'maxScore', best.max_score))
-           and not exists (select 1 from decisions d where d.enrollment_id = e.id)",
+           and not coalesce(now.status = 'met' and now.recorded_by is not null, false)
+           and case when $2 then best.ok else not exists (select 1 from decisions d where d.enrollment_id = e.id) end",
     )
     .bind(attempt_id)
+    .bind(appeal)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Lần nộp đã chấm tốt nhất của một đề bài. Người gọi đang giữ khóa ghi danh.
+pub(crate) async fn from_assignment(db: &mut PgConnection, enrollment_id: Uuid, assignment_id: Uuid, appeal: bool) -> Result<(), StoreError> {
+    sqlx::query(
+        "insert into evidence (enrollment_id, criterion_id, status, detail)
+         select e.id, c.id, n.status, jsonb_build_object('score', best.points, 'maxScore', best.max_points)
+         from enrollments e
+         join classes cl on cl.id = e.class_id
+         join criteria c on c.version_id = cl.version_id and c.kind = 'assignment' and c.config->>'assignmentId' = $2::uuid::text
+         cross join lateral (
+           select s.points, s.max_points, s.passed from submissions s
+           where s.assignment_id = $2 and s.enrollment_id = e.id and s.state = 'graded'
+           order by s.passed desc, s.points desc limit 1) best
+         cross join lateral (select (case when best.passed then 'met' else 'failed' end)::evidence_status as status) n
+         left join lateral (select v.status, v.detail, v.recorded_by from evidence v
+                            where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true
+         where e.id = $1 and e.withdrawn_at is null and cl.cancelled_at is null and now.status is distinct from 'exempt'::evidence_status
+           and (now.status is distinct from n.status
+                or now.detail is distinct from jsonb_build_object('score', best.points, 'maxScore', best.max_points))
+           and not coalesce(now.status = 'met' and now.recorded_by is not null, false)
+           and case when $3 then n.status = 'met' else not exists (select 1 from decisions d where d.enrollment_id = e.id) end",
+    )
+    .bind(enrollment_id)
+    .bind(assignment_id)
+    .bind(appeal)
     .execute(db)
     .await?;
     Ok(())

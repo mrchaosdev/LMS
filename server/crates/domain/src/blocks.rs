@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::richdoc;
+use crate::{richdoc, video::Cue};
 
 const MAX_BLOCKS: usize = 100;
 const MAX_BYTES: usize = 1024 * 1024;
@@ -61,6 +61,12 @@ pub(crate) struct Video {
     #[serde(deserialize_with = "Option::deserialize")]
     captions_id: Option<Uuid>,
     transcript: String,
+    #[serde(default)]
+    pub(crate) duration_seconds: Option<u32>,
+    #[serde(default)]
+    pub(crate) min_percent: Option<u8>,
+    #[serde(default)]
+    pub(crate) cues: Vec<Cue>,
 }
 
 #[derive(Deserialize)]
@@ -165,7 +171,7 @@ fn limits(data: &Data) -> Result<(), Fault> {
     match data {
         Data::Text(t) => richdoc::check(&t.doc).map_err(|message| ("doc", message)),
         Data::Image(i) => short(&i.alt, 500, "alt").and_then(|()| short(&i.caption, 500, "caption")),
-        Data::Video(v) => short(&v.title, 200, "title").and_then(|()| short(&v.transcript, 50_000, "transcript")),
+        Data::Video(v) => video(v),
         Data::File(f) => short(&f.label, 200, "label"),
         Data::Quiz(q) => {
             short(&q.prompt, 2000, "prompt")?;
@@ -189,6 +195,33 @@ fn limits(data: &Data) -> Result<(), Fault> {
             s.choices.iter().try_for_each(|c| short(&c.text, 500, "choices").and_then(|()| short(&c.feedback, 1000, "choices")))
         }
     }
+}
+
+fn video(v: &Video) -> Result<(), Fault> {
+    short(&v.title, 200, "title")?;
+    short(&v.transcript, 50_000, "transcript")?;
+    if v.duration_seconds.is_some_and(|d| !(1..=36_000).contains(&d)) {
+        return Err(("durationSeconds", "Độ dài từ 1 đến 36000 giây."));
+    }
+    if v.min_percent.is_some_and(|p| !(1..=100).contains(&p)) {
+        return Err(("minPercent", "Phần trăm từ 1 đến 100."));
+    }
+    if v.cues.len() > 20 {
+        return Err(("cues", "Tối đa 20 câu hỏi."));
+    }
+    for cue in &v.cues {
+        short(&cue.prompt, 2000, "cues")?;
+        short(&cue.explanation, 2000, "cues")?;
+        if cue.at > 36_000 || cue.options.len() > 10 {
+            return Err(("cues", "Câu hỏi chen giữa vượt giới hạn."));
+        }
+        unique_ids(cue.options.iter().map(|o| o.id.as_str()), "cues")?;
+        if !cue.multiple && cue.options.iter().filter(|o| o.correct).count() > 1 {
+            return Err(("cues", "Câu một đáp án chỉ có một lựa chọn đúng."));
+        }
+        cue.options.iter().try_for_each(|o| short(&o.text, 500, "cues"))?;
+    }
+    Ok(())
 }
 
 fn assets(data: &Data) -> Vec<(&'static str, Uuid, &'static str)> {
@@ -222,6 +255,11 @@ pub fn check(blocks: &[Value]) -> Result<Vec<AssetRef>, BlockError> {
             return Err(fail(("id", "Mã khối sai dạng hoặc trùng.")));
         }
         limits(&data).map_err(fail)?;
+        if let Data::Video(v) = &data
+            && v.cues.iter().any(|cue| !is_id(&cue.id) || !ids.insert(cue.id.clone()))
+        {
+            return Err(fail(("cues", "Mã câu hỏi sai dạng hoặc trùng.")));
+        }
         refs.extend(assets(&data).into_iter().map(|(field, id, kind)| AssetRef { block: index, field, id, kind }));
     }
     Ok(refs)
@@ -242,6 +280,19 @@ fn missing(data: &Data) -> Vec<&'static str> {
             let mut found = empty(v.asset_id.is_none() || blank(&v.title));
             if v.asset_id.is_some() && v.captions_id.is_none() {
                 found.push("video_no_captions");
+            }
+            if v.min_percent.is_some() && v.duration_seconds.is_none() {
+                found.push("video_no_duration");
+            }
+            let unfinished = |c: &Cue| {
+                blank(&c.prompt)
+                    || c.options.len() < 2
+                    || c.options.iter().any(|o| blank(&o.text))
+                    || !c.options.iter().any(|o| o.correct)
+                    || v.duration_seconds.is_some_and(|d| c.at > d)
+            };
+            if v.cues.iter().any(unfinished) {
+                found.push("cue_incomplete");
             }
             found
         }

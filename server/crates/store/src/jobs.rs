@@ -20,6 +20,10 @@ pub const VERSION_REVIEWED: &str = "version_reviewed";
 pub const RECERTIFICATION_DUE: &str = "recertification_due";
 /// `payload`: `{enrollment_id}`.
 pub const SURVEY_REMINDER: &str = "survey_reminder";
+/// `payload`: `{submission_id}`.
+pub const SUBMISSION_REVIEWED: &str = "submission_reviewed";
+/// `payload`: `{request_id}`.
+pub const REQUEST_HANDLED: &str = "request_handled";
 pub const MAX_TRIES: i32 = 8;
 
 #[derive(sqlx::FromRow)]

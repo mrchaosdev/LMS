@@ -52,7 +52,7 @@ fn check_zip(bytes: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn cell_text(value: &DataRef<'_>) -> String {
+fn cell_text(value: &DataRef<'_>, max: usize) -> String {
     let raw = match value {
         DataRef::String(v) => v.clone(),
         DataRef::SharedString(v) => (*v).to_owned(),
@@ -61,8 +61,9 @@ fn cell_text(value: &DataRef<'_>) -> String {
         DataRef::Bool(v) => v.to_string(),
         _ => String::new(),
     };
-    let clean: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    clean.trim().chars().take(MAX_ECHO).collect()
+    // Xuống dòng trong ô được giữ, ký tự điều khiển khác thành khoảng trắng.
+    let clean: String = raw.chars().map(|c| if c.is_control() && c != '\n' { ' ' } else { c }).collect();
+    clean.trim().chars().take(max).collect()
 }
 
 /// Tiêu đề không phân biệt hoa thường, dấu (cả dạng tổ hợp) và khoảng trắng thừa.
@@ -81,8 +82,11 @@ fn header(value: &str) -> String {
     folded.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Đọc trang tính đầu tiên, từng ô một: ô ở cuối bảng tính không làm cấp phát cả vùng.
-pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, &'static str> {
+pub(crate) type Grid = BTreeMap<u32, BTreeMap<u32, String>>;
+
+/// Đọc trang tính đầu tiên, từng ô một: ô ở cuối bảng tính không làm cấp phát cả vùng. `max_row` là chỉ số
+/// dòng cuối được nhận (dòng tiêu đề là 0), `max_chars` cắt chữ của mỗi ô.
+pub(crate) fn grid(bytes: &[u8], max_row: u32, max_chars: usize, too_many: &'static str) -> Result<Grid, &'static str> {
     if bytes.len() > MAX_BYTES {
         return Err(TOO_BIG);
     }
@@ -90,18 +94,23 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, &'static str> {
     let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| BROKEN)?;
     let sheet = book.sheet_names().first().cloned().ok_or(BROKEN)?;
     let mut reader = book.worksheet_cells_reader(&sheet).map_err(|_| BROKEN)?;
-    let mut rows: BTreeMap<u32, BTreeMap<u32, String>> = BTreeMap::new();
+    let mut rows = Grid::new();
     while let Some(cell) = reader.next_cell().map_err(|_| BROKEN)? {
         let (row, column) = cell.get_position();
-        let value = cell_text(cell.get_value());
+        let value = cell_text(cell.get_value(), max_chars);
         if value.is_empty() || column >= MAX_COLUMNS {
             continue;
         }
-        if row > MAX_ROWS {
-            return Err(TOO_MANY_ROWS);
+        if row > max_row {
+            return Err(too_many);
         }
         rows.entry(row).or_default().insert(column, value);
     }
+    Ok(rows)
+}
+
+pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, &'static str> {
+    let mut rows = grid(bytes, MAX_ROWS, MAX_ECHO, TOO_MANY_ROWS)?;
     let titles = rows.remove(&0).ok_or(NO_COLUMNS)?;
     let column = |names: &[&str]| titles.iter().find(|(_, v)| names.contains(&header(v).as_str())).map(|(c, _)| *c);
     let email = column(&["email"]).ok_or(NO_COLUMNS)?;

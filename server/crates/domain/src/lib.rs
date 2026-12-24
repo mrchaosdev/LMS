@@ -7,3 +7,4 @@ pub mod exam;
 pub mod filetype;
 pub mod play;
 pub mod richdoc;
+pub mod video;

@@ -4,7 +4,10 @@ use std::collections::HashSet;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::blocks::{Data, read};
+use crate::{
+    blocks::{Answer, Data, read},
+    video,
+};
 
 /// Khối gửi cho người học. `None` khi khối sai cấu trúc: thà thiếu còn hơn lộ.
 pub fn public(block: &Value) -> Option<Value> {
@@ -20,6 +23,17 @@ pub fn public(block: &Value) -> Option<Value> {
             let data = json!({ "situation": s.situation, "question": s.question, "choices": choices });
             json!({ "id": id, "type": "scenario", "data": data })
         }
+        Data::Video(_) => {
+            let mut shown = block.clone();
+            let cues = shown.pointer_mut("/data/cues").and_then(Value::as_array_mut);
+            for cue in cues.into_iter().flatten().filter_map(Value::as_object_mut) {
+                cue.remove("explanation");
+                for option in cue.get_mut("options").and_then(Value::as_array_mut).into_iter().flatten() {
+                    option.as_object_mut().map(|o| o.remove("correct"));
+                }
+            }
+            shown
+        }
         // Các loại còn lại không chứa đáp án.
         _ => block.clone(),
     })
@@ -29,6 +43,44 @@ struct Pick {
     id: String,
     right: bool,
     feedback: Option<String>,
+}
+
+/// Yêu cầu xem của một khối video.
+pub struct Watch {
+    pub block_id: String,
+    pub duration: Option<u32>,
+    pub min_percent: Option<u8>,
+}
+
+impl Watch {
+    pub fn done(&self, ranges: &[video::Range]) -> bool {
+        video::enough(ranges, self.duration, self.min_percent)
+    }
+}
+
+/// `None` với khối không phải video.
+pub fn watch(block: &Value) -> Option<Watch> {
+    let (block_id, data) = read(block).ok()?;
+    let Data::Video(v) = data else { return None };
+    Some(Watch { block_id, duration: v.duration_seconds, min_percent: v.min_percent })
+}
+
+/// Mọi câu trong một khối: trắc nghiệm, tình huống, hoặc các câu chen giữa video.
+pub fn questions(block: &Value) -> Vec<Question> {
+    match read(block) {
+        Ok((_, Data::Video(v))) => v
+            .cues
+            .into_iter()
+            // Phải trả lời mới xong bài; không đòi trả lời đúng.
+            .map(|c| quiz(c.id, false, c.multiple, c.options, c.explanation))
+            .collect(),
+        _ => question(block).into_iter().collect(),
+    }
+}
+
+fn quiz(id: String, must_pass: bool, multiple: bool, options: Vec<Answer>, explanation: String) -> Question {
+    let options = options.into_iter().map(|o| Pick { id: o.id, right: o.correct, feedback: None }).collect();
+    Question { id, must_pass, multiple, scenario: false, options, explanation }
 }
 
 /// Câu trắc nghiệm hoặc tình huống trong bài.
@@ -56,14 +108,7 @@ pub struct Outcome {
 pub fn question(block: &Value) -> Option<Question> {
     let (id, data) = read(block).ok()?;
     match data {
-        Data::Quiz(q) => Some(Question {
-            id,
-            must_pass: q.must_pass,
-            multiple: q.multiple,
-            scenario: false,
-            options: q.options.into_iter().map(|o| Pick { id: o.id, right: o.correct, feedback: None }).collect(),
-            explanation: q.explanation,
-        }),
+        Data::Quiz(q) => Some(quiz(id, q.must_pass, q.multiple, q.options, q.explanation)),
         Data::Scenario(s) => Some(Question {
             id,
             must_pass: false,

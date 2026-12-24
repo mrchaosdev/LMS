@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::{Paging, StoreError, audit, authoring};
+use crate::{Paging, StoreError, audit, authoring, idempotency};
 
 /// Đã qua kiểm ở `api`.
 pub struct Question {
@@ -77,10 +77,8 @@ async fn record(db: &mut PgConnection, actor: Uuid, action: &str, id: Uuid, deta
     audit::record(db, Some(actor), None, action, "question", &id.to_string(), detail).await
 }
 
-pub async fn create(pool: &PgPool, actor: Uuid, course_id: Uuid, new: &Question) -> Result<Value, StoreError> {
-    let mut tx = pool.begin().await?;
-    authoring::require_course(&mut tx, actor, course_id).await?;
-    let id: Uuid = sqlx::query_scalar(
+async fn insert(db: &mut PgConnection, actor: Uuid, course_id: Uuid, new: &Question) -> Result<Uuid, StoreError> {
+    Ok(sqlx::query_scalar(
         "insert into questions (course_id, kind, topic, difficulty, prompt, options, answer_key, explanation, created_by)
          values ($1, $2::question_kind, $3, $4, $5, $6, $7, $8, $9) returning id",
     )
@@ -93,12 +91,47 @@ pub async fn create(pool: &PgPool, actor: Uuid, course_id: Uuid, new: &Question)
     .bind(&new.answer)
     .bind(&new.explanation)
     .bind(actor)
-    .fetch_one(&mut *tx)
-    .await?;
+    .fetch_one(db)
+    .await?)
+}
+
+pub async fn create(pool: &PgPool, actor: Uuid, course_id: Uuid, new: &Question) -> Result<Value, StoreError> {
+    let mut tx = pool.begin().await?;
+    authoring::require_course(&mut tx, actor, course_id).await?;
+    let id = insert(&mut tx, actor, course_id, new).await?;
     record(&mut tx, actor, "question.created", id, json!({ "courseId": course_id })).await?;
     let view = view(&mut tx, id).await?;
     tx.commit().await?;
     Ok(view)
+}
+
+/// Kiểm trước khi đọc tệp.
+pub async fn require_manage(pool: &PgPool, actor: Uuid, course_id: Uuid) -> Result<(), StoreError> {
+    authoring::require_course(&mut *pool.acquire().await?, actor, course_id).await
+}
+
+/// Nhập cả loạt: được hết hoặc không câu nào. Gửi lại cùng khóa trả kết quả cũ.
+pub async fn add_many(
+    pool: &PgPool,
+    actor: Uuid,
+    course_id: Uuid,
+    new: &[Question],
+    request: idempotency::Request,
+) -> Result<Value, StoreError> {
+    let mut tx = pool.begin().await?;
+    authoring::require_course(&mut tx, actor, course_id).await?;
+    if let Some(done) = idempotency::replay(&mut tx, actor, request).await? {
+        return Ok(done);
+    }
+    for question in new {
+        insert(&mut tx, actor, course_id, question).await?;
+    }
+    let detail = json!({ "added": new.len() });
+    audit::record(&mut tx, Some(actor), None, "question.imported", "course", &course_id.to_string(), detail).await?;
+    let response = json!({ "added": new.len() });
+    idempotency::save(&mut tx, actor, request, 201, &response).await?;
+    tx.commit().await?;
+    Ok(response)
 }
 
 async fn require_question(db: &mut PgConnection, actor: Uuid, id: Uuid) -> Result<(), StoreError> {

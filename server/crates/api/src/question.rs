@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
 };
 use lms_store::{PgPool, exam_draft, question};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -49,32 +49,40 @@ pub async fn list(
     Ok(page.respond(question::list(&pool, user, course_id, &filter, page.window()).await?))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OptionInput {
-    id: String,
-    text: String,
+    pub(crate) id: String,
+    pub(crate) text: String,
 }
 
 /// `QuestionInput`; `rowVersion` chỉ dùng khi sửa.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct QuestionInput {
+    #[serde(default, skip_serializing)]
     row_version: Option<i32>,
-    kind: String,
-    topic: String,
-    difficulty: i32,
-    text: String,
-    options: Vec<OptionInput>,
-    answer: Vec<String>,
-    explanation: String,
+    pub(crate) kind: String,
+    pub(crate) topic: String,
+    pub(crate) difficulty: i32,
+    pub(crate) text: String,
+    pub(crate) options: Vec<OptionInput>,
+    pub(crate) answer: Vec<String>,
+    pub(crate) explanation: String,
+}
+
+impl QuestionInput {
+    pub(crate) fn new(kind: &str, topic: String, difficulty: i32, text: String) -> Self {
+        let (kind, options, answer) = (kind.to_owned(), Vec::new(), Vec::new());
+        Self { row_version: None, kind, topic, difficulty, text, options, answer, explanation: String::new() }
+    }
 }
 
 fn is_id(id: &str) -> bool {
     (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-fn checked(input: &QuestionInput) -> Result<question::Question, Problem> {
+pub(crate) fn checked(input: &QuestionInput) -> Result<question::Question, Problem> {
     let invalid = |field, message| Problem::invalid().with_field(field, message);
     if !KINDS.contains(&input.kind.as_str()) {
         return Err(invalid("kind", "Loại câu không tồn tại."));
@@ -176,6 +184,36 @@ pub struct ExamInput {
     pass_percent: i32,
     max_attempts: i32,
     questions: Vec<ExamQuestion>,
+    draws: Option<Vec<DrawInput>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawInput {
+    topic: String,
+    difficulty: Option<i32>,
+    count: i32,
+    points: i32,
+}
+
+fn draws(given: &[DrawInput]) -> Result<Vec<exam_draft::Draw>, Problem> {
+    let invalid = |message| Problem::invalid().with_field("draws", message);
+    if given.len() > 20 {
+        return Err(invalid("Tối đa 20 dòng rút câu."));
+    }
+    given
+        .iter()
+        .map(|d| {
+            let fits = d.difficulty.is_none_or(|v| (1..=5).contains(&v))
+                && (1..=200).contains(&d.count)
+                && (1..=100).contains(&d.points);
+            if !fits {
+                return Err(invalid("Độ khó 1 đến 5, số câu 1 đến 200, điểm 1 đến 100."));
+            }
+            let topic = text(&d.topic, 1, 100, "draws", "Chủ đề từ 1 đến 100 ký tự.")?.to_owned();
+            Ok(exam_draft::Draw { topic, difficulty: d.difficulty, count: d.count, points: d.points })
+        })
+        .collect()
 }
 
 fn exam(input: &ExamInput) -> Result<exam_draft::ExamInput, Problem> {
@@ -197,6 +235,7 @@ fn exam(input: &ExamInput) -> Result<exam_draft::ExamInput, Problem> {
         pass_percent: within(input.pass_percent, 100, "passPercent", "Tỷ lệ đạt từ 1 đến 100.")?,
         max_attempts: within(input.max_attempts, 100, "maxAttempts", "Số lượt từ 1 đến 100.")?,
         questions,
+        draws: input.draws.as_deref().map(draws).transpose()?,
     })
 }
 

@@ -2,9 +2,11 @@
 #[macro_use]
 mod macros;
 
+pub mod accommodation;
 pub mod account;
 pub mod admin;
 pub mod asset;
+pub mod assignment;
 pub mod attempt;
 pub mod audit;
 mod authoring;
@@ -16,6 +18,7 @@ pub mod comment;
 pub mod compare;
 pub mod console;
 pub mod course;
+pub mod decide;
 pub mod enrollment;
 pub mod evidence;
 pub mod exam;
@@ -29,11 +32,13 @@ pub mod lesson;
 pub mod marking;
 pub mod me;
 pub mod mfa;
+pub mod note;
 pub mod order;
 pub mod organization;
 pub mod password;
 pub mod path;
 pub mod path_learner;
+pub mod peer;
 pub mod preferences;
 pub mod profile;
 pub mod question;
@@ -41,16 +46,21 @@ pub mod rate;
 pub mod recertification;
 pub mod registration;
 pub mod release;
+pub mod request;
+pub mod request_review;
 pub mod requirement;
 pub mod review;
+pub mod review_work;
 pub mod scorm;
 pub mod seat;
 pub mod session;
 pub mod staff;
+pub mod submission;
 pub mod survey;
 pub mod transcript;
 pub mod transfer;
 pub mod version;
+pub mod video;
 pub mod waitlist;
 pub mod workspace;
 
@@ -68,6 +78,9 @@ pub enum StoreError {
     /// Không tồn tại hoặc không có quyền xem. Cố ý không phân biệt.
     #[error("không tìm thấy")]
     NotFound,
+    /// Lần nộp đã gửi, đã đạt hoặc hết lượt.
+    #[error("bài nộp đã khóa")]
+    SubmissionClosed,
     #[error("xung đột")]
     Conflict,
     /// Một trường trỏ tới thứ không hợp lệ.
@@ -135,6 +148,9 @@ impl From<sqlx::Error> for StoreError {
             Some("LM011") => Self::SeatInUse,
             Some("LM012") => Self::Conflict,
             Some("LM013") => Self::EnrollmentExpired,
+            // Tự chấm, tự xử lý: các hàm đã kiểm trước; trigger là lớp cuối.
+            Some("LM021") => Self::Forbidden,
+            Some("LM020" | "LM022" | "LM023") => Self::Conflict,
             Some("LM014") => Self::ClassCancelled,
             Some("LM002" | "LM015") => Self::VersionLocked,
             Some("LM016") => Self::QuestionLocked,

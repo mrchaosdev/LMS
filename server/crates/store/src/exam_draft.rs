@@ -13,6 +13,15 @@ pub struct ExamInput {
     pub max_attempts: i32,
     /// (mã câu, điểm) theo thứ tự trong đề.
     pub questions: Vec<(Uuid, i32)>,
+    /// `None` là giữ như cũ.
+    pub draws: Option<Vec<Draw>>,
+}
+
+pub struct Draw {
+    pub topic: String,
+    pub difficulty: Option<i32>,
+    pub count: i32,
+    pub points: i32,
 }
 
 /// `ExamDraft`.
@@ -24,7 +33,17 @@ async fn view(db: &mut PgConnection, exam_id: Uuid) -> Result<Value, StoreError>
            'questions', (select coalesce(jsonb_agg(",
         bank_question!(),
         " || jsonb_build_object('points', eq.points) order by eq.position), '[]'::jsonb)
-                         from exam_questions eq join questions q on q.id = eq.question_id where eq.exam_id = x.id))
+                         from exam_questions eq join questions q on q.id = eq.question_id where eq.exam_id = x.id),
+           'draws', (select coalesce(jsonb_agg(jsonb_build_object('topic', d.topic, 'difficulty', d.difficulty,
+                        'count', d.count, 'points', d.points,
+                        'available', (select count(*) from questions q
+                             join course_versions v on v.course_id = q.course_id
+                             where v.id = x.version_id and q.topic = d.topic and q.retired_at is null
+                               and (d.difficulty is null or q.difficulty = d.difficulty)
+                               and not exists (select 1 from exam_questions f
+                                               where f.exam_id = x.id and f.question_id = q.id)))
+                        order by d.position), '[]'::jsonb)
+                     from exam_draws d where d.exam_id = x.id))
          from exams x where x.id = $1"
     ))
     .bind(exam_id)
@@ -73,6 +92,25 @@ async fn set_questions(
     Ok(())
 }
 
+async fn set_draws(db: &mut PgConnection, exam_id: Uuid, draws: Option<&[Draw]>) -> Result<(), StoreError> {
+    let Some(draws) = draws else { return Ok(()) };
+    sqlx::query("delete from exam_draws where exam_id = $1").bind(exam_id).execute(&mut *db).await?;
+    for (position, draw) in (1_i32..).zip(draws) {
+        sqlx::query(
+            "insert into exam_draws (exam_id, position, topic, difficulty, count, points) values ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind(exam_id)
+        .bind(position)
+        .bind(&draw.topic)
+        .bind(draw.difficulty)
+        .bind(draw.count)
+        .bind(draw.points)
+        .execute(&mut *db)
+        .await?;
+    }
+    Ok(())
+}
+
 async fn record(db: &mut PgConnection, actor: Uuid, action: &str, id: Uuid, version_id: Uuid) -> Result<(), StoreError> {
     let detail = json!({ "versionId": version_id });
     audit::record(db, Some(actor), None, action, "exam", &id.to_string(), detail).await
@@ -93,6 +131,7 @@ pub async fn add(pool: &PgPool, actor: Uuid, version_id: Uuid, new: &ExamInput) 
     .fetch_one(&mut *tx)
     .await?;
     set_questions(&mut tx, version.course_id, id, &new.questions).await?;
+    set_draws(&mut tx, id, new.draws.as_deref()).await?;
     record(&mut tx, actor, "exam.added", id, version_id).await?;
     let view = view(&mut tx, id).await?;
     tx.commit().await?;
@@ -125,6 +164,7 @@ pub async fn save(
         return Err(StoreError::Conflict);
     }
     set_questions(&mut tx, version.course_id, exam_id, &new.questions).await?;
+    set_draws(&mut tx, exam_id, new.draws.as_deref()).await?;
     record(&mut tx, actor, "exam.saved", exam_id, version.id).await?;
     let view = view(&mut tx, exam_id).await?;
     tx.commit().await?;

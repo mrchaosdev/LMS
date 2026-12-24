@@ -1,7 +1,8 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
 use lms_store::{
-    StoreError, certificate, class_admin, invitation, jobs, password, recertification, registration, review, survey,
+    StoreError, certificate, class_admin, invitation, jobs, password, recertification, registration, request, review,
+    review_work, survey,
 };
 use uuid::Uuid;
 
@@ -17,6 +18,8 @@ const KINDS: &[&str] = &[
     jobs::VERSION_REVIEWED,
     jobs::RECERTIFICATION_DUE,
     jobs::SURVEY_REMINDER,
+    jobs::SUBMISSION_REVIEWED,
+    jobs::REQUEST_HANDLED,
 ];
 const BATCH: usize = 50;
 
@@ -47,6 +50,8 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::VERSION_REVIEWED => review_mail(state, job).await,
         jobs::RECERTIFICATION_DUE => recertification_mail(state, job).await,
         jobs::SURVEY_REMINDER => survey_mail(state, job).await,
+        jobs::SUBMISSION_REVIEWED => submission_mail(state, job).await,
+        jobs::REQUEST_HANDLED => request_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -222,6 +227,51 @@ async fn survey_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         state.config.app_origin
     );
     deliver(state, format!("{}-survey", job.id), notice.email, "Mời bạn trả lời khảo sát", body).await
+}
+
+/// Thư chỉ báo có kết quả; điểm và lời phê xem trong hệ thống.
+async fn submission_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let id: Uuid = job.payload["submission_id"]
+        .as_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("payload thiếu submission_id")?;
+    let Some((email, full_name, title, returned)) =
+        review_work::notice(&state.pool, id).await.map_err(|e| e.to_string())?
+    else {
+        return Ok(());
+    };
+    let (subject, what) = if returned {
+        ("Bài nộp được trả lại", "được trả lại để làm lại")
+    } else {
+        ("Bài nộp đã được chấm", "đã được chấm")
+    };
+    let body = format!(
+        "Chào {},\n\nBài \"{}\" của bạn {what}. Xem điểm và nhận xét tại {}",
+        one_line(&full_name),
+        one_line(&title),
+        state.config.app_origin
+    );
+    deliver(state, format!("{}-submission", job.id), email, subject, body).await
+}
+
+async fn request_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let id: Uuid = job.payload["request_id"]
+        .as_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("payload thiếu request_id")?;
+    let Some((email, full_name, class_title, accepted)) =
+        request::notice(&state.pool, id).await.map_err(|e| e.to_string())?
+    else {
+        return Ok(());
+    };
+    let what = if accepted { "được chấp nhận" } else { "bị từ chối" };
+    let body = format!(
+        "Chào {},\n\nYêu cầu của bạn ở lớp \"{}\" đã {what}. Xem trả lời tại {}",
+        one_line(&full_name),
+        one_line(&class_title),
+        state.config.app_origin
+    );
+    deliver(state, format!("{}-request", job.id), email, "Yêu cầu của bạn đã được xử lý", body).await
 }
 
 fn one_line(value: &str) -> String {

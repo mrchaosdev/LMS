@@ -152,7 +152,11 @@ pub struct Served {
 
 /// Cho máy chủ nội dung. Quyền đã nằm trong chữ ký của liên kết.
 pub async fn served(pool: &PgPool, prefix: &str) -> Result<Option<Served>, StoreError> {
-    Ok(sqlx::query_as("select kind::text as kind, mime, file_name from assets where storage_prefix = $1")
+    Ok(sqlx::query_as(
+        "select kind::text as kind, mime, file_name from assets where storage_prefix = $1
+         union all
+         select 'document', mime, file_name from submission_files where storage_prefix = $1",
+    )
         .bind(prefix)
         .fetch_optional(pool)
         .await?)

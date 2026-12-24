@@ -16,6 +16,7 @@ use uuid::Uuid;
 pub mod business;
 pub mod catalog;
 pub mod classroom;
+pub mod coursework;
 pub mod files;
 
 pub const ORIGIN: &str = "https://app.test";

@@ -2,6 +2,7 @@
 mod account;
 mod admin;
 mod asset;
+mod assignment;
 mod attempt;
 mod auth;
 mod authoring;
@@ -37,14 +38,18 @@ mod password;
 mod path;
 mod problem;
 mod question;
+mod question_import;
 mod registration;
 mod release;
+mod request;
 mod review;
+mod review_work;
 mod scorm;
 mod seat;
 mod template;
 mod totp;
 mod upload;
+mod video;
 mod waitlist;
 
 use std::{path::PathBuf, sync::Arc};
@@ -208,6 +213,42 @@ pub fn router(state: AppState) -> Router {
         .route("/classes/{class_id}/survey", get(learner::survey_results))
         .route("/me/preferences", get(learner::preferences).put(learner::save_preferences))
         .route("/import-templates/{template}", get(template::get))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/videos/{block_id}", put(video::save_progress))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/notes", get(video::lesson_notes).post(video::add_note))
+        .route("/notes/{note_id}", put(video::save_note).delete(video::delete_note))
+        .route("/me/notes", get(video::my_notes))
+        .route("/course-versions/{version_id}/assignments", post(assignment::add))
+        .route("/assignments/{assignment_id}", get(assignment::get).put(assignment::save).delete(assignment::delete))
+        .route("/enrollments/{enrollment_id}/assignments/{assignment_id}", get(assignment::mine))
+        .route("/enrollments/{enrollment_id}/assignments/{assignment_id}/submissions", post(assignment::start))
+        .route("/submissions/{submission_id}", get(review_work::get).put(assignment::save_body))
+        // Tệp đọc theo luồng, tự giới hạn theo loại trong handler.
+        .route("/submissions/{submission_id}/files", post(assignment::add_file).layer(DefaultBodyLimit::disable()))
+        .route("/submission-files/{file_id}", delete(assignment::remove_file))
+        .route("/submissions/{submission_id}/submission", post(assignment::submit))
+        .route("/classes/{class_id}/submissions", get(review_work::list))
+        .route("/submissions/{submission_id}/mark", put(review_work::save_mark))
+        .route("/submissions/{submission_id}/grade", post(review_work::grade))
+        .route("/me/peer-reviews", get(review_work::peer_list))
+        .route("/submissions/{submission_id}/peer-review", get(review_work::peer_get).put(review_work::peer_save))
+        .route("/enrollments/{enrollment_id}/requests", post(request::create))
+        .route("/me/requests", get(request::mine))
+        .route("/requests", get(request::list))
+        .route("/requests/{request_id}", get(request::get).delete(request::cancel))
+        .route("/requests/{request_id}/decision", post(request::decide))
+        .route(
+            "/enrollments/{enrollment_id}/accommodation",
+            put(request::save_accommodation).delete(request::remove_accommodation),
+        )
+        .route(
+            "/courses/{course_id}/questions/import-preview",
+            post(question_import::preview).layer(DefaultBodyLimit::max(import::MAX_BYTES)),
+        )
+        // Tới 500 câu một lần.
+        .route(
+            "/courses/{course_id}/questions/import",
+            post(question_import::import_all).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
         .route("/courses/{course_id}/owner", put(authoring::set_owner))
         .route("/courses/{course_id}/draft", post(authoring::create_draft))
         .route("/course-reviews", get(authoring::reviews))
