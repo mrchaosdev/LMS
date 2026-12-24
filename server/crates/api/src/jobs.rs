@@ -1,11 +1,11 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
-use lms_store::{StoreError, certificate, jobs, password};
+use lms_store::{StoreError, certificate, jobs, password, registration};
 use uuid::Uuid;
 
 use crate::{AppState, auth::token_hash, crypto, release::verify_url};
 
-const KINDS: &[&str] = &[jobs::PASSWORD_SETUP, jobs::PASSWORD_RESET, jobs::CERTIFICATE_ISSUED];
+const KINDS: &[&str] = &[jobs::PASSWORD_SETUP, jobs::PASSWORD_RESET, jobs::CERTIFICATE_ISSUED, jobs::REGISTRATION_RECEIVED];
 const BATCH: usize = 50;
 
 /// Làm các việc đến hạn. Lỗi của một việc chỉ lùi giờ việc đó.
@@ -29,6 +29,7 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::PASSWORD_SETUP => password_mail(state, job, 7 * 24 * 3600, "Đặt mật khẩu tài khoản", "7 ngày").await,
         jobs::PASSWORD_RESET => password_mail(state, job, 3600, "Đặt lại mật khẩu", "1 giờ").await,
         jobs::CERTIFICATE_ISSUED => certificate_mail(state, job).await,
+        jobs::REGISTRATION_RECEIVED => registration_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -75,6 +76,29 @@ async fn certificate_mail(state: &AppState, job: &jobs::Job) -> Result<(), Strin
     );
     // Tên tệp theo mã việc: thử lại ghi đè đúng thư đó.
     deliver(state, format!("{}-certificate", job.id), notice.email, "Chứng nhận của bạn đã được cấp", body).await
+}
+
+async fn registration_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let id: Uuid = job.payload["registration_id"]
+        .as_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("payload thiếu registration_id")?;
+    let Some(notice) = registration::notice(&state.pool, id).await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    // Họ tên do người lạ gõ: thoát ký tự HTML. Ghi chú và công ty không đưa vào thư.
+    let body = format!(
+        "Chào {},\n\nChúng tôi đã nhận đăng ký khóa \"{}\". Mã tham chiếu của bạn: {}.\n\
+         Nhân viên sẽ liên hệ để xác nhận lịch và chi phí.\n\nNếu bạn không đăng ký, hãy bỏ qua thư này.",
+        one_line(&notice.full_name),
+        one_line(&notice.course_title),
+        notice.reference
+    );
+    deliver(state, format!("{}-registration", job.id), notice.email, "Đã nhận đăng ký của bạn", body).await
+}
+
+fn one_line(value: &str) -> String {
+    value.split(|c: char| c.is_control()).collect::<Vec<_>>().join(" ")
 }
 
 async fn deliver(state: &AppState, name: String, to: String, subject: &'static str, body: String) -> Result<(), String> {

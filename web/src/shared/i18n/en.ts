@@ -1,5 +1,14 @@
+import { admin } from "./en/admin";
+import { auth } from "./en/auth";
+import { catalog } from "./en/catalog";
+import { certificates } from "./en/certificates";
+import { classes } from "./en/classes";
+import { common } from "./en/common";
+import { evidence } from "./en/evidence";
+import { exam } from "./en/exam";
+import { home } from "./en/home";
+import { learning } from "./en/learning";
+import { list } from "./en/list";
 import type { Messages } from "./index";
 
-export const en: Messages = {
-  "app.name": "Training",
-};
+export const en: Messages = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list };

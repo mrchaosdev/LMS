@@ -4,9 +4,11 @@ mod admin;
 mod attempt;
 mod auth;
 mod background;
+mod catalog;
 mod class;
 mod console;
 mod content;
+mod course;
 mod crypto;
 mod evidence;
 mod exam;
@@ -21,6 +23,7 @@ mod origin;
 mod paging;
 mod password;
 mod problem;
+mod registration;
 mod release;
 mod scorm;
 mod totp;
@@ -107,6 +110,16 @@ pub fn router(state: AppState) -> Router {
         .route("/certificates/{public_code}/qr.svg", get(release::qr))
         .route("/certificates/{public_code}/withdraw", post(release::withdraw))
         .route("/me/enrollments", get(me::list))
+        .route("/catalog/courses", get(catalog::courses))
+        .route("/catalog/courses/{slug}", get(catalog::course))
+        .route("/catalog/fields", get(catalog::fields))
+        .route("/catalog/classes", get(catalog::classes))
+        .route("/catalog/registrations", post(registration::create))
+        .route("/registrations", get(registration::list))
+        .route("/registrations/{registration_id}", put(registration::update))
+        .route("/registrations/{registration_id}/enroll", post(registration::enroll))
+        .route("/admin/courses", get(course::list))
+        .route("/admin/courses/{course_id}/listing", get(course::listing).put(course::save))
         .route("/me/enrollments/{enrollment_id}", get(me::detail))
         // Gói đọc theo luồng, tự giới hạn 500 MB trong handler.
         .route("/scorm/packages", post(scorm::import).layer(DefaultBodyLimit::disable()))

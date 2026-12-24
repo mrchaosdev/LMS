@@ -1,0 +1,4 @@
+/* Giá mũ: bấm một nhóm thì các mũ khác mờ đi. */
+.rack-box .rack { width: 100%; height: auto; overflow: visible; }
+.rack-box .hm { transition: opacity 180ms; }
+.rack-box[data-show="ready"] .hm:not([data-g="ready"]), .rack-box[data-show="missing"] .hm:not([data-g="missing"]), .rack-box[data-show="failed"] .hm:not([data-g="failed"]) { opacity: 0.22; }

@@ -1,6 +1,6 @@
 //! Học viên của lớp: bảng bằng chứng, ghi danh và gia hạn.
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -84,7 +84,19 @@ pub async fn enroll(
     learners: &[NewLearner],
 ) -> Result<Enrolled, StoreError> {
     let mut tx = pool.begin().await?;
-    staff::require(&mut tx, actor, class_id, Role::Coordinator).await?;
+    let result = enroll_in(&mut tx, actor, class_id, learners).await?;
+    tx.commit().await?;
+    Ok(result)
+}
+
+/// Đường ghi danh duy nhất: kiểm quyền, khóa lớp, đếm sĩ số. Người gọi giữ transaction.
+pub(crate) async fn enroll_in(
+    db: &mut PgConnection,
+    actor: Uuid,
+    class_id: Uuid,
+    learners: &[NewLearner],
+) -> Result<Enrolled, StoreError> {
+    staff::require(&mut *db, actor, class_id, Role::Coordinator).await?;
     // Khóa lớp để hai lần ghi danh không cùng vượt sĩ số.
     let (capacity, closed): (i32, bool) = sqlx::query_as(
         "select capacity, kind = 'self_paced'
@@ -92,21 +104,21 @@ pub async fn enroll(
          from classes where id = $1 for no key update",
     )
     .bind(class_id)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *db)
     .await?;
     let mut added = 0;
     for learner in learners {
-        let user = account::ensure_user(&mut tx, &learner.email, &learner.full_name).await?;
+        let user = account::ensure_user(&mut *db, &learner.email, &learner.full_name).await?;
         sqlx::query("insert into memberships (user_id, role) values ($1, 'learner') on conflict do nothing")
             .bind(user.id)
-            .execute(&mut *tx)
+            .execute(&mut *db)
             .await?;
         added += sqlx::query(
             "insert into enrollments (class_id, user_id) values ($1, $2) on conflict (class_id, user_id) do nothing",
         )
         .bind(class_id)
         .bind(user.id)
-        .execute(&mut *tx)
+        .execute(&mut *db)
         .await?
         .rows_affected() as usize;
     }
@@ -117,15 +129,14 @@ pub async fn enroll(
         }
         let enrolled: i64 = sqlx::query_scalar("select count(*) from enrollments where class_id = $1")
             .bind(class_id)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut *db)
             .await?;
         if enrolled > i64::from(capacity) {
             return Err(StoreError::ClassFull);
         }
         let detail = json!({ "added": added });
-        audit::record(&mut tx, Some(actor), None, "class.enrolled", "class", &class_id.to_string(), detail).await?;
+        audit::record(&mut *db, Some(actor), None, "class.enrolled", "class", &class_id.to_string(), detail).await?;
     }
-    tx.commit().await?;
     Ok(Enrolled { added, already: learners.len() - added })
 }
 

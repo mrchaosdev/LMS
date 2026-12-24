@@ -19,6 +19,7 @@ pub async fn overview(pool: &PgPool, actor: Uuid) -> Result<Value, StoreError> {
         "select jsonb_build_object(
            'users', (select count(*) from users where disabled_at is null),
            'disabledUsers', (select count(*) from users where disabled_at is not null),
+           'newRegistrations', (select count(*) from registrations where status = 'new'),
            'runningClasses', (select count(*) from classes where ",
         today!(),
         " between starts_on and ends_on),
@@ -100,7 +101,8 @@ pub async fn failed_jobs(pool: &PgPool, actor: Uuid, page: Paging) -> Result<Val
             "select j.id, j.kind, j.tries, j.run_at, left(j.last_error, 500) as error, coalesce(
                  (select u.email from users u where u.id::text = j.payload->>'user_id'),
                  (select u.email from enrollments e join users u on u.id = e.user_id
-                  where e.id::text = j.payload->>'enrollment_id')) as recipient
+                  where e.id::text = j.payload->>'enrollment_id'),
+                 (select r.email from registrations r where r.id::text = j.payload->>'registration_id')) as recipient
              from jobs j where ",
             failed_job!("$1")
         ),

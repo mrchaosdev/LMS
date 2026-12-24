@@ -4,11 +4,36 @@
 
 @layer base {
   html { color: var(--color-ink); background: var(--color-paper); font-family: var(--font-sans); }
+  body { font-size: var(--text-body); line-height: var(--text-body--line-height); }
+  h1, h2, h3 { font-weight: 700; }
   button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--color-paper); }
   table { font-variant-numeric: tabular-nums; }
-  dialog::backdrop { background: color-mix(in srgb, var(--color-ink) 45%, transparent); }
+}
+@layer components {
+  .title-hero { font-size: var(--text-hero); line-height: var(--text-hero--line-height); font-weight: 800; letter-spacing: -0.035em; }
+  .title-display { font-size: var(--text-display); line-height: var(--text-display--line-height); font-weight: 700; letter-spacing: -0.02em; }
+  .title-page { font-size: var(--text-page); line-height: var(--text-page--line-height); font-weight: 700; letter-spacing: -0.02em; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* Làm bài thi: không có chuyển động nào. */
+.exam * { transition: none !important; }
+
+/* Công bố xong, mũ nhấc lần lượt; nhận chứng chỉ, tờ giấy đặt xuống một lần. Tổng dưới 1 giây. */
+@keyframes lift { 40% { transform: translateY(-14px); } }
+@keyframes settle { from { transform: translateY(-24px); opacity: 0; } }
+@layer components {
+  .lift .hi { animation: lift 360ms ease-out both; }
+  .lift .hm:nth-of-type(4n + 2) .hi { animation-delay: 110ms; }
+  .lift .hm:nth-of-type(4n + 3) .hi { animation-delay: 220ms; }
+  .lift .hm:nth-of-type(4n) .hi { animation-delay: 330ms; }
+  .settle { animation: settle 500ms ease-out both; }
+}
+@page { size: A4 landscape; margin: 12mm; }
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body header, body footer { display: none !important; }
 }

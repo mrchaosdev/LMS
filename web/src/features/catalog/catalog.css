@@ -1,0 +1,23 @@
+/* Bìa khóa. Người mới nhìn gần vào bằng chứng, trưởng đoàn nhìn cả xưởng. */
+.cover { position: relative; overflow: hidden; background: var(--color-sky); }
+.cover > svg { display: block; width: 100%; height: 100%; transform-origin: 70% 40%; }
+.cover-foundation > svg { transform: scale(1.45); }
+.cover-practitioner { background: var(--color-noon); }
+.cover-foundation[data-field="safety"] > svg { transform-origin: 72% 0; }
+.cover-foundation[data-field="food"] > svg, .cover-foundation[data-field="infosec"] > svg { transform-origin: 100% 35%; }
+.cover-lead { background: var(--color-dusk); }
+.cover-lead > svg { transform: scaleX(-1); transform-origin: 50% 50%; }
+
+.outline-row summary { list-style: none; cursor: pointer; }
+.outline-row summary::-webkit-details-marker { display: none; }
+.outline-row[open] .chev { transform: rotate(180deg); }
+.chev { transition: transform 150ms; }
+
+/* Đầu trang chủ: chữ bên trái, nhà máy đứng trên mặt đất bên phải. */
+.hero { --art: 52vw; --earth: calc(var(--art) * 30 / 1002); padding-bottom: calc(var(--earth) + 24px); }
+.hero::after { content: ""; position: absolute; inset: auto 0 0; height: var(--earth); background: var(--color-ink); border-top: calc(var(--earth) / 5) solid var(--color-signal); }
+.hero-art { position: absolute; right: 0; bottom: 0; width: var(--art); height: auto; }
+@media (max-width: 1023px) {
+  .hero { --art: 100vw; padding-bottom: 0; }
+  .hero-art { position: relative; margin-top: 16px; display: block; }
+}

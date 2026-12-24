@@ -52,3 +52,9 @@ pub fn text<'a>(
 pub fn reason(raw: &str) -> Result<&str, Problem> {
     text(raw, 10, 2000, "reason", "Lý do từ 10 đến 2000 ký tự.")
 }
+
+/// Đường dẫn khóa học: chữ thường không dấu, số, các cụm nối bằng một gạch ngang.
+pub fn is_slug(value: &str) -> bool {
+    value.len() <= 120
+        && value.split('-').all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+}

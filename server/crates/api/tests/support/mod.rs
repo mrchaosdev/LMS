@@ -13,6 +13,7 @@ use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, postgres::{PgConnect
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub mod catalog;
 pub mod classroom;
 
 pub const ORIGIN: &str = "https://app.test";
@@ -182,7 +183,27 @@ impl TestApp {
         origin: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, HeaderMap, Value) {
-        let mut request = Request::builder().method(method).uri(path);
+        let request = Request::builder().method(method).uri(path);
+        self.dispatch(request, cookie, origin, body).await
+    }
+
+    /// Gửi đăng ký giữ chỗ như khách: không phiên, kèm `Idempotency-Key`.
+    pub async fn register(&self, key: Uuid, body: Value) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/catalog/registrations")
+            .header("idempotency-key", key.to_string());
+        let (status, _, value) = self.dispatch(request, None, Some(ORIGIN), Some(body)).await;
+        (status, value)
+    }
+
+    async fn dispatch(
+        &self,
+        mut request: axum::http::request::Builder,
+        cookie: Option<&str>,
+        origin: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
         if let Some(cookie) = cookie {
             request = request.header(header::COOKIE, cookie);
         }

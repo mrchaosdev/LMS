@@ -1,39 +1,43 @@
-/* Nguồn duy nhất cho màu, cỡ chữ, khoảng cách. `initial` xóa bảng mặc định của Tailwind,
-   nên lớp như bg-purple-500 hay shadow-lg không tồn tại trong dự án này. */
-@theme {
+/* Nguồn duy nhất cho màu, cỡ chữ, khoảng cách: mục 1 của design/DIRECTION.md.
+   `static` giữ cả biến chỉ được đọc bằng var() hoặc getComputedStyle. */
+@theme static {
   --color-*: initial;
-  --color-ink: #16242d;
-  --color-muted: #50616b;
+  --color-ink: #0b2c36;
+  --color-muted: #3d5b63;
   --color-paper: #ffffff;
-  --color-surface: #edf1f2;
-  --color-selected: #dfeaf3;
-  --color-line: #ccd5d9;
-  --color-control: #71828c;
-  --color-brand: #0b4f8a; /* Màu tạm: thay bằng mã chính thức của TÜV NORD */
-  --color-brand-strong: #083b68;
-  --color-ok: #1c6a43;
-  --color-wait: #855000;
-  --color-bad: #a1262b;
-
-  --font-*: initial;
-  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
-
-  --text-*: initial;
-  --text-table: 0.875rem;
+  --color-surface: #eaf2f0;
+  --color-selected: #cfe1df;
+  --color-line: #c4d6d4;
+  --color-control: #5f7c82;
+  --color-brand: #17505e; /* Màu tạm: thay bằng mã chính thức của TÜV NORD */
+  --color-brand-strong: #0b2c36;
+  --color-ok: #1a5f3c;
+  --color-wait: #7a4700;
+  --color-bad: #a8231b;
+  --color-safety: #ff7a2e;
+  --color-signal: #ffc23d; --color-signal-shade: #e09e12;
+  --color-mid: #2e7c86; --color-steel: #8fbdbe;
+  --color-sky: #bdd6d4; --color-noon: #f3e6bd;
+  --color-dusk: #f6c79c;
+  --color-skin: #c98e66;
+  --font-*: initial; --font-sans: "Lexend Variable", "Segoe UI", system-ui, sans-serif;
+  --text-*: initial; --text-table: 0.875rem;
   --text-table--line-height: 1.45;
   --text-body: 1rem;
-  --text-body--line-height: 1.55;
+  --text-body--line-height: 1.6;
   --text-lesson: 1.125rem;
   --text-lesson--line-height: 1.65;
   --text-section: 1.25rem;
   --text-section--line-height: 1.35;
-  --text-page: 1.75rem;
-  --text-page--line-height: 1.25;
-
-  --radius-*: initial;
-  --radius-field: 4px;
-  --radius-dialog: 8px;
-
-  --shadow-*: initial;
-  --shadow-float: 0 8px 28px rgb(22 36 45 / 0.18);
+  --text-page: clamp(1.75rem, 3vw, 2.5rem);
+  --text-page--line-height: 1.18;
+  --text-question: clamp(1.5rem, 2.3vw, 2rem);
+  --text-question--line-height: 1.22;
+  --text-display: clamp(2rem, 4vw, 3.5rem);
+  --text-display--line-height: 1.16;
+  --text-hero: clamp(3.25rem, 8.6vw, 8.5rem);
+  --text-hero--line-height: 1.08;
+  --radius-*: initial; --radius-field: 6px;
+  --radius-dialog: 14px;
+  --shadow-*: initial; --shadow-float: 0 8px 28px rgb(11 44 54 / 0.18);
 }
