@@ -4,17 +4,23 @@ mod admin;
 mod attempt;
 mod auth;
 mod background;
+mod class;
 mod content;
 mod crypto;
 mod cursor;
+mod evidence;
 mod exam;
 mod ids;
+mod input;
 mod jobs;
 mod limit;
+mod marking;
+mod me;
 mod mfa;
 mod origin;
 mod password;
 mod problem;
+mod release;
 mod scorm;
 mod totp;
 
@@ -74,6 +80,27 @@ pub fn router(state: AppState) -> Router {
         .route("/attempts/{attempt_id}", get(attempt::get))
         .route("/attempts/{attempt_id}/answers/{question_id}", put(exam::save_answer))
         .route("/attempts/{attempt_id}/submit", post(attempt::submit))
+        .route("/course-versions", get(class::versions))
+        .route("/classes", get(class::list).post(class::create))
+        .route("/classes/{class_id}", get(class::detail))
+        .route("/classes/{class_id}/learners", get(class::learners))
+        .route("/classes/{class_id}/enrollments", post(class::enroll))
+        .route(
+            "/classes/{class_id}/sessions/{session_id}/attendance",
+            get(evidence::attendance).put(evidence::save_attendance),
+        )
+        .route("/classes/{class_id}/release", get(release::preview).post(release::release))
+        .route("/classes/{class_id}/grading", get(marking::queue))
+        .route("/attempts/{attempt_id}/grading", get(marking::essays).post(marking::grade))
+        .route("/enrollments/{enrollment_id}/evidence", post(evidence::record))
+        .route("/enrollments/{enrollment_id}/evidence/{criterion_id}", get(evidence::history))
+        .route("/enrollments/{enrollment_id}/exemptions", post(evidence::exempt))
+        .route("/enrollments/{enrollment_id}/extension", post(class::extend))
+        .route("/certificates/{public_code}", get(release::verify))
+        .route("/certificates/{public_code}/qr.svg", get(release::qr))
+        .route("/certificates/{public_code}/withdraw", post(release::withdraw))
+        .route("/me/enrollments", get(me::list))
+        .route("/me/enrollments/{enrollment_id}", get(me::detail))
         // Gói đọc theo luồng, tự giới hạn 500 MB trong handler.
         .route("/scorm/packages", post(scorm::import).layer(DefaultBodyLimit::disable()))
         .route(

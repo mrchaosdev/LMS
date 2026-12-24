@@ -2,7 +2,7 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::StoreError;
+use crate::{StoreError, evidence};
 
 pub struct NewPackage<'a> {
     pub sha256: &'a [u8],
@@ -22,6 +22,7 @@ pub struct Package {
 pub struct Launch {
     pub storage_prefix: String,
     pub launch_href: String,
+    lapsed: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -65,8 +66,8 @@ pub async fn add_package(pool: &PgPool, user_id: Uuid, p: &NewPackage<'_>) -> Re
 
 /// Bài SCORM thuộc đúng phiên bản của lớp mà `user_id` ghi danh.
 pub async fn launch(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id: Uuid) -> Result<(Launch, Option<State>), StoreError> {
-    let launch = sqlx::query_as(
-        "select p.storage_prefix, p.launch_href
+    let launch: Launch = sqlx::query_as(
+        "select p.storage_prefix, p.launch_href, coalesce(e.expires_at < now(), false) as lapsed
          from enrollments e
          join classes c on c.id = e.class_id
          join lessons l on l.version_id = c.version_id
@@ -79,6 +80,9 @@ pub async fn launch(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id
     .fetch_optional(pool)
     .await?
     .ok_or(StoreError::NotFound)?;
+    if launch.lapsed {
+        return Err(StoreError::EnrollmentExpired);
+    }
     let state = sqlx::query_as(
         "select s.sequence, s.lesson_status, s.lesson_location, s.suspend_data,
                 s.practice_score::float8 as practice_score, s.total_seconds
@@ -95,6 +99,14 @@ pub async fn launch(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id
 
 /// Lưu khi `sequence` lớn hơn bản đang có. Trả (đã nhận, sequence đang có hiệu lực).
 pub async fn save(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id: Uuid, s: &State) -> Result<(bool, i64), StoreError> {
+    let mut tx = pool.begin().await?;
+    // Khóa ghi danh: bài vừa xong sẽ ghi bằng chứng, không chen với công bố.
+    sqlx::query_scalar::<_, Uuid>("select id from enrollments where id = $2 and user_id = $1 for no key update")
+        .bind(user_id)
+        .bind(enrollment_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(StoreError::NotFound)?;
     let written: Option<i64> = sqlx::query_scalar(
         "insert into scorm_states (enrollment_id, lesson_id, sequence, lesson_status, lesson_location, suspend_data, practice_score, total_seconds)
          select e.id, l.id, $4, $5, $6, $7, $8::float8::numeric(5,2), $9
@@ -118,9 +130,13 @@ pub async fn save(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id: 
     .bind(&s.suspend_data)
     .bind(s.practice_score)
     .bind(s.total_seconds)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?;
     if let Some(sequence) = written {
+        if matches!(s.lesson_status.as_str(), "passed" | "completed") {
+            evidence::from_lessons(&mut tx, enrollment_id).await?;
+        }
+        tx.commit().await?;
         return Ok((true, sequence));
     }
     let current = sqlx::query_scalar(
@@ -130,7 +146,7 @@ pub async fn save(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id: 
     .bind(user_id)
     .bind(enrollment_id)
     .bind(lesson_id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(StoreError::NotFound)?;
     Ok((false, current))

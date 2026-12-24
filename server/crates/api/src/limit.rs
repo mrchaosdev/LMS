@@ -15,6 +15,9 @@ pub struct Rule {
 }
 
 impl Rule {
+    pub const fn per_minute(purpose: &'static str, max: i32) -> Self {
+        Self { purpose, max, window_seconds: 60 }
+    }
     pub const fn per_15_minutes(purpose: &'static str, max: i32) -> Self {
         Self { purpose, max, window_seconds: 15 * 60 }
     }
@@ -24,7 +27,8 @@ impl Rule {
 pub async fn take(pool: &PgPool, rule: Rule, subject: &str) -> Result<(), Problem> {
     let hits = rate::hit(pool, rule.purpose, subject, rule.window_seconds).await?;
     if hits > rule.max {
-        return Err(Problem::rate_limited());
+        let brief = rule.window_seconds <= 60;
+        return Err(if brief { Problem::rate_limited_briefly() } else { Problem::rate_limited() });
     }
     Ok(())
 }

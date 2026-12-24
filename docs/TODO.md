@@ -12,9 +12,9 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 1.0 | Ba hướng thiết kế, chọn, DIRECTION.md | ui-designer | | xong | Tạm chọn A. Hiện trường theo ủy quyền, chờ người dùng xem lại |
 | 1.1 | API tài khoản, lớp, bằng chứng, chứng chỉ | main | GĐ0 | xong | Thêm lớp tự học, chấm tự luận |
 | 1.2 | Đăng nhập, hai lớp, vai trò, nhật ký | api-rust | 1.1 | xong | |
-| 1.3 | Khung ứng dụng, component chung | web-ui | 1.0, 1.1 | đang làm | |
-| 1.4 | Lớp, điểm danh, bằng chứng, công bố, chứng chỉ | api-rust | 1.2 | đang làm | |
-| 1.5 | Màn hình Lớp học, Làm bài thi | web-ui | 1.3 | chờ | |
+| 1.3 | Khung ứng dụng, component chung | web-ui | 1.0, 1.1 | xong | |
+| 1.4 | Lớp, điểm danh, bằng chứng, công bố, chứng chỉ | api-rust | 1.2 | xong | |
+| 1.5 | Màn hình Lớp học, Làm bài thi | web-ui | 1.3 | đang làm | |
 | 1.6 | Ghép, dữ liệu mẫu, e2e | main | 1.4, 1.5 | chờ | |
 | 1.7 | Rà phân quyền, chấm điểm | main | 1.6 | chờ | |
 | 2.1 | API đơn, chỗ, lời mời, báo cáo | main | GĐ1 | chờ | |
@@ -79,6 +79,7 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 ## Người dùng đổi chỉ đạo rạng sáng 25/12
 - Repo giữ công khai. Toàn quyền, gồm mở rộng `scripts/packages.json`, `tests/acceptance.json`, skill, luật. Chỉ thêm, không nới tiêu chí cũ.
 - Làm đủ mọi hạng mục, gồm bảng xếp hạng và cộng đồng; thay cho lệnh "không làm GĐ3, GĐ4".
+- Giao diện và tương tác phải tốt, không chấp nhận kiểu AI làm sẵn. Cổng bắt buộc: skill `lms-ux`.
 - Cần hồ sơ mang lên sở: `docs/HO-SO-BAO-CAO-SO.md`.
 
 ## Kết quả kiểm thử
@@ -94,3 +95,5 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Commit và push theo từng gói khi biên dịch sạch, không chờ hết giai đoạn. Commit chốt giai đoạn vẫn chỉ khi mọi mục ĐẠT.
 - Lộ trình trọn bộ theo yêu cầu người dùng: `docs/LO-TRINH.md`. Lớp tự học và chấm tự luận được đưa vào hợp đồng GĐ1.
 - Test GĐ0 lượt 1: 4/5 đạt. `0-scorm-resume` hỏng vì `psql` trên Windows đọc tệp theo WIN1252, chưa chạy tới phần SCORM. Sửa ở môi trường test, không đổi tiêu chí.
+- Trang chủ đổi từ xem sang chơi được: bảy trạm, mỗi trạm chọn đâu là bằng chứng. Lịch lọc được, giá mũ bấm được, menu điện thoại làm lại.
+- Phải sửa ở hợp đồng GĐ2: `releaseResults` nhận danh sách mã ghi danh thay cho số lượng `expectedReady`, vì đổi người mà cùng số vẫn lọt; khai 409 `enrollment_expired` cho API SCORM; cách ghi hoàn thành bài học không phải SCORM (GĐ3).

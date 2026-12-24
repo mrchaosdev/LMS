@@ -1,0 +1,91 @@
+//! Lớp của chính học viên. Mọi câu đều lọc theo người gọi.
+use serde_json::Value;
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::StoreError;
+
+/// `MyEnrollment` của ghi danh `e`, lớp `cl`.
+macro_rules! summary {
+    () => {
+        concat!(
+            "jsonb_build_object('enrollmentId', e.id, 'classTitle', cl.title, 'kind', cl.kind,
+               'courseTitle', (select co.title from course_versions v join courses co on co.id = v.course_id
+                               where v.id = cl.version_id),
+               'startsOn', cl.starts_on, 'endsOn', cl.ends_on, 'expiresAt', ",
+            utc!("e.expires_at"),
+            ", 'released', exists (select 1 from decisions d where d.enrollment_id = e.id),
+               'certificateCode', ",
+            certificate_code!(),
+            ", 'total', (select count(*) from criteria c where c.version_id = cl.version_id and c.required),
+               'done', (select count(*) from criteria c where c.version_id = cl.version_id and c.required and ",
+            latest_status!(),
+            " in ('met', 'exempt')))"
+        )
+    };
+}
+
+/// Tối đa 100, ghi danh mới nhất trước.
+pub async fn list(pool: &PgPool, user_id: Uuid) -> Result<Vec<Value>, StoreError> {
+    Ok(sqlx::query_scalar(concat!(
+        "select ",
+        summary!(),
+        " from enrollments e join classes cl on cl.id = e.class_id
+         where e.user_id = $1 order by e.created_at desc, e.id desc limit 100"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// `MyEnrollmentDetail`. Điểm do người chấm chỉ hiện sau khi công bố.
+pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result<Value, StoreError> {
+    sqlx::query_scalar(concat!(
+        "select ",
+        summary!(),
+        " || jsonb_build_object(
+           'criteria', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'position', c.position,
+                          'label', c.label, 'kind', c.kind, 'required', c.required) order by c.position), '[]'::jsonb)
+                        from criteria c where c.version_id = cl.version_id),
+           'evidence', (select coalesce(jsonb_agg(jsonb_build_object('criterionId', c.id, 'status', ",
+        latest_status!(),
+        ") order by c.position), '[]'::jsonb) from criteria c where c.version_id = cl.version_id),
+           'sessions', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'startsAt', ",
+        utc!("t.starts_at"),
+        ", 'endsAt', ",
+        utc!("t.ends_at"),
+        ", 'venue', t.venue, 'joinUrl', t.join_url) order by t.starts_at, t.id), '[]'::jsonb)
+                        from class_sessions t where t.class_id = cl.id),
+           'lessons', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'chapter', l.chapter,
+                          'position', l.position, 'title', l.title, 'required', l.required,
+                          'scorm', l.scorm_package_id is not null,
+                          'status', coalesce(st.lesson_status, 'not attempted')) order by l.position), '[]'::jsonb)
+                       from lessons l left join scorm_states st on st.lesson_id = l.id and st.enrollment_id = e.id
+                       where l.version_id = cl.version_id),
+           'exams', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title,
+                        'durationMinutes', x.duration_minutes, 'passPercent', x.pass_percent,
+                        'attemptsLeft', greatest(x.max_attempts - (select count(*) from attempts a
+                            where a.exam_id = x.id and a.enrollment_id = e.id), 0),
+                        'openAttemptId', (select a.id from attempts a
+                            where a.exam_id = x.id and a.enrollment_id = e.id and a.status = 'in_progress'),
+                        'last', (select jsonb_build_object('attemptId', a.id, 'status', a.status,
+                                   'submittedAt', ",
+        utc!("a.submitted_at"),
+        ", 'maxScore', a.max_score, 'score', shown.score,
+                                   'passed', shown.score::bigint * 100 >= a.max_score::bigint * x.pass_percent)
+                                 from attempts a
+                                 cross join lateral (select case when a.graded_by is null or exists
+                                     (select 1 from decisions d where d.enrollment_id = e.id)
+                                   then a.score end as score) shown
+                                 where a.exam_id = x.id and a.enrollment_id = e.id and a.status <> 'in_progress'
+                                 order by a.number desc limit 1)) order by x.title, x.id), '[]'::jsonb)
+                     from exams x where x.version_id = cl.version_id))
+         from enrollments e join classes cl on cl.id = e.class_id
+         where e.id = $2 and e.user_id = $1"
+    ))
+    .bind(user_id)
+    .bind(enrollment_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(StoreError::NotFound)
+}

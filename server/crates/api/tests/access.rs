@@ -3,6 +3,8 @@ mod support;
 
 #[path = "access/admin.rs"]
 mod admin;
+#[path = "access/class.rs"]
+mod class;
 #[path = "access/ownership.rs"]
 mod ownership;
 

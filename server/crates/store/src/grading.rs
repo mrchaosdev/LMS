@@ -4,7 +4,7 @@ use sqlx::{PgConnection, PgPool, types::Json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::StoreError;
+use crate::{StoreError, evidence};
 
 #[derive(sqlx::FromRow)]
 pub struct Outcome {
@@ -28,6 +28,17 @@ struct Graded {
 /// Nộp lượt thi của `user_id`. Đã nộp rồi thì trả kết quả cũ.
 pub async fn submit(pool: &PgPool, user_id: Uuid, attempt_id: Uuid) -> Result<Outcome, StoreError> {
     let mut tx = pool.begin().await?;
+    // Khóa ghi danh trước lượt thi: chấm xong sẽ ghi bằng chứng.
+    sqlx::query_scalar::<_, Uuid>(
+        "select e.id from attempts a join enrollments e on e.id = a.enrollment_id
+         where a.id = $2 and e.user_id = $1
+         for no key update of e",
+    )
+    .bind(user_id)
+    .bind(attempt_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
     let open: bool = sqlx::query_scalar(
         "select a.status = 'in_progress' from attempts a
          join enrollments e on e.id = a.enrollment_id
@@ -42,8 +53,11 @@ pub async fn submit(pool: &PgPool, user_id: Uuid, attempt_id: Uuid) -> Result<Ou
     if open {
         grade(&mut tx, attempt_id, false).await?;
     }
+    // Điểm do người chấm chỉ hiện cho học viên sau khi công bố.
     let outcome = sqlx::query_as(
-        "select a.id as attempt_id, a.status::text as status, a.submitted_at, a.score, a.max_score, x.pass_percent
+        "select a.id as attempt_id, a.status::text as status, a.submitted_at, a.max_score, x.pass_percent,
+                case when a.graded_by is null or exists (select 1 from decisions d where d.enrollment_id = e.id)
+                     then a.score end as score
          from attempts a
          join exams x on x.id = a.exam_id
          join enrollments e on e.id = a.enrollment_id
@@ -72,6 +86,17 @@ pub async fn expired(pool: &PgPool, limit: i64) -> Result<Vec<Uuid>, StoreError>
 /// Tác vụ nền nộp một lượt quá hạn. Trả `false` nếu nơi khác đang giữ hoặc đã nộp.
 pub async fn auto_submit(pool: &PgPool, attempt_id: Uuid) -> Result<bool, StoreError> {
     let mut tx = pool.begin().await?;
+    let enrollment: Option<Uuid> = sqlx::query_scalar(
+        "select e.id from attempts a join enrollments e on e.id = a.enrollment_id
+         where a.id = $1
+         for no key update of e skip locked",
+    )
+    .bind(attempt_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if enrollment.is_none() {
+        return Ok(false);
+    }
     let claimed: Option<Uuid> = sqlx::query_scalar(
         "select id from attempts
          where id = $1 and status = 'in_progress' and deadline_at < now() - interval '5 seconds'
@@ -88,7 +113,7 @@ pub async fn auto_submit(pool: &PgPool, attempt_id: Uuid) -> Result<bool, StoreE
     Ok(true)
 }
 
-/// Người gọi phải đang giữ khóa `for update` trên lượt thi còn mở.
+/// Người gọi phải đang giữ khóa trên ghi danh, rồi khóa `for update` trên lượt thi còn mở.
 pub(crate) async fn grade(conn: &mut PgConnection, attempt_id: Uuid, auto: bool) -> Result<(), StoreError> {
     let rows: Vec<Graded> = sqlx::query_as(
         "select aq.question_id, aq.kind = 'written' as written, aq.points, aq.answer_key, an.value
@@ -138,5 +163,8 @@ pub(crate) async fn grade(conn: &mut PgConnection, attempt_id: Uuid, auto: bool)
     .bind(auto)
     .execute(&mut *conn)
     .await?;
+    if !pending {
+        evidence::from_exam(conn, attempt_id).await?;
+    }
     Ok(())
 }

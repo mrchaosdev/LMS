@@ -13,6 +13,8 @@ use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, postgres::{PgConnect
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub mod classroom;
+
 pub const ORIGIN: &str = "https://app.test";
 
 pub struct TestApp {

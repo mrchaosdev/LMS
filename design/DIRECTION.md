@@ -105,7 +105,7 @@ Cặp không đạt, không dùng cho chữ thường: `paper` trên `safety` 2,
 
 - Bọc trong `gsap.matchMedia("(prefers-reduced-motion: no-preference)")`. Người tắt chuyển động nhận lưới tĩnh đủ nội dung.
 - HTML luôn ở trạng thái cuối. Chỉ JS mới đặt trạng thái đầu, nên JS lỗi thì chữ và nút vẫn hiện. Không ẩn chữ để chờ cuộn.
-- Ghim và cuộn ngang chỉ từ 1024 x 640 trở lên. Bấm neo hoặc Tab tới trạm nào thì cuộn tới trạm đó. Màu trời đọc từ token bằng `getComputedStyle`.
+- Ghim và cuộn ngang chỉ từ 1180 x 720 trở lên, vì nhỏ hơn thì phần trả lời đè lên cảnh. Bấm neo hoặc Tab tới trạm nào thì cuộn tới trạm đó. Màu trời đọc từ token bằng `getComputedStyle`.
 - Chỉ tải GSAP ở trang công khai. Trang làm việc dùng `transition` của CSS. GSAP dùng giấy phép riêng của hãng, cần pháp chế đọc trước khi mở bán.
 ## 6. Mẫu màn hình
 Khung chung của trang làm việc: thanh `ink`, dải `brand` viền dưới `signal` 6px, thân `surface`. Rộng tối đa 1328px.

@@ -20,6 +20,7 @@ Rust (Axum, SQLx), PostgreSQL, React + TypeScript + Tailwind, SCORM 1.2.
 11. Nội dung người dùng viết phải lọc ở máy chủ và có đường báo cáo, kiểm duyệt. Skill `lms-community`.
 12. Mỗi sự kiện một thông báo, tôn trọng tùy chọn nhận. Skill `lms-notify`.
 13. Số trong báo cáo phải bấm ra được danh sách tạo nên nó. Skill `lms-training`.
+14. Màn hình chỉ xong khi đã mở, bấm thử, chụp ở bốn cỡ và sửa. Biên dịch sạch chưa phải là xong. Skill `lms-ux`.
 
 ## Tiết kiệm token
 - Tối đa 2 agent song song. Việc dưới 3 file thì phiên chính tự làm.

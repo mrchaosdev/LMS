@@ -32,6 +32,9 @@ impl Problem {
     pub const fn rate_limited() -> Self {
         Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Bạn thử quá nhiều lần. Đợi 15 phút rồi thử lại.")
     }
+    pub const fn rate_limited_briefly() -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Bạn tra cứu quá nhiều lần. Đợi một phút rồi thử lại.")
+    }
     pub const fn forbidden() -> Self {
         Self::new(StatusCode::FORBIDDEN, "forbidden", "Bạn không được thực hiện thao tác này.")
     }
@@ -63,6 +66,13 @@ impl From<StoreError> for Problem {
             StoreError::AttemptClosed => Self::new(StatusCode::CONFLICT, "attempt_closed", "Bài đã nộp, không sửa được nữa."),
             StoreError::DeadlinePassed => Self::new(StatusCode::CONFLICT, "deadline_passed", "Đã hết giờ làm bài."),
             StoreError::NoAttemptsLeft => Self::new(StatusCode::CONFLICT, "no_attempts_left", "Bạn đã hết lượt làm bài."),
+            StoreError::ClassFull => Self::new(StatusCode::CONFLICT, "class_full", "Lớp không còn đủ chỗ."),
+            StoreError::AlreadyReleased => {
+                Self::new(StatusCode::CONFLICT, "already_released", "Kết quả đã công bố, không sửa được nữa.")
+            }
+            StoreError::EnrollmentExpired => {
+                Self::new(StatusCode::CONFLICT, "enrollment_expired", "Đã hết hạn học. Liên hệ điều phối viên để gia hạn.")
+            }
             StoreError::Database(e) => {
                 tracing::error!(error = %e, "lỗi database");
                 Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", "Có lỗi khi xử lý. Thử lại sau ít phút.")

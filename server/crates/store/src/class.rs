@@ -1,0 +1,184 @@
+//! Lớp: phiên bản để mở lớp, danh sách, chi tiết và mở lớp.
+use serde_json::{Value, json};
+use sqlx::{PgConnection, PgPool};
+use time::{Date, OffsetDateTime};
+use uuid::Uuid;
+
+use crate::{StoreError, audit, staff};
+
+/// `ClassSummary` của lớp `cl` cho người gọi `$1`.
+macro_rules! summary {
+    () => {
+        concat!(
+            "jsonb_build_object('id', cl.id, 'code', cl.code, 'title', cl.title, 'kind', cl.kind,
+               'accessDays', cl.access_days, 'startsOn', cl.starts_on, 'endsOn', cl.ends_on, 'capacity', cl.capacity,
+               'courseTitle', (select co.title from course_versions cv join courses co on co.id = cv.course_id
+                               where cv.id = cl.version_id),
+               'myRoles', (select coalesce(jsonb_agg(s.role order by s.role), '[]'::jsonb) from class_staff s
+                           join memberships m on m.user_id = s.user_id and m.role = s.role and m.organization_id is null
+                           where s.class_id = cl.id and s.user_id = $1),
+               'counts', (select jsonb_build_object('enrolled', count(*),
+                            'released', count(*) filter (where x.released),
+                            'ready', count(*) filter (where not x.released and not x.open),
+                            'held', count(*) filter (where not x.released and x.open))
+                          from (select exists (select 1 from decisions d where d.enrollment_id = e.id) as released, ",
+            has_open_requirement!(),
+            " as open from enrollments e where e.class_id = cl.id) x))"
+        )
+    };
+}
+
+/// Tối đa 100 phiên bản đã xuất bản, mới nhất trước. Chỉ điều phối viên.
+pub async fn published_versions(pool: &PgPool, actor: Uuid) -> Result<Vec<Value>, StoreError> {
+    staff::require_coordinator(&mut *pool.acquire().await?, actor).await?;
+    Ok(sqlx::query_scalar(
+        "select jsonb_build_object('id', v.id, 'courseCode', c.code, 'courseTitle', c.title, 'number', v.number)
+         from course_versions v join courses c on c.id = v.course_id
+         where v.status = 'published'
+         order by v.published_at desc, v.id desc limit 100",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Lớp người gọi phụ trách, bắt đầu gần nhất trước. `after` là id dòng cuối của trang trước.
+pub async fn list(pool: &PgPool, actor: Uuid, after: Option<Uuid>, limit: i64) -> Result<Vec<Value>, StoreError> {
+    Ok(sqlx::query_scalar(concat!(
+        "select ",
+        summary!(),
+        " from classes cl where ",
+        is_staff!("cl.id", ""),
+        " and ($2::uuid is null or (cl.starts_on, cl.id) < (select p.starts_on, p.id from classes p where p.id = $2))
+          order by cl.starts_on desc, cl.id desc limit $3"
+    ))
+    .bind(actor)
+    .bind(after)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// `ClassDetail` của một lớp người gọi phụ trách.
+pub async fn detail(pool: &PgPool, actor: Uuid, class_id: Uuid) -> Result<Value, StoreError> {
+    one(&mut *pool.acquire().await?, actor, class_id).await
+}
+
+async fn one(db: &mut PgConnection, actor: Uuid, class_id: Uuid) -> Result<Value, StoreError> {
+    sqlx::query_scalar(concat!(
+        "select ",
+        summary!(),
+        " || jsonb_build_object(
+             'criteria', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'position', c.position,
+                            'label', c.label, 'kind', c.kind, 'required', c.required) order by c.position), '[]'::jsonb)
+                          from criteria c where c.version_id = cl.version_id),
+             'sessions', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'startsAt', ",
+        utc!("t.starts_at"),
+        ", 'endsAt', ",
+        utc!("t.ends_at"),
+        ", 'venue', t.venue, 'joinUrl', t.join_url) order by t.starts_at, t.id), '[]'::jsonb)
+                          from class_sessions t where t.class_id = cl.id),
+             'staff', (select coalesce(jsonb_agg(jsonb_build_object('fullName', u.full_name, 'role', s.role)
+                            order by s.role, u.full_name, u.id), '[]'::jsonb)
+                       from class_staff s join users u on u.id = s.user_id where s.class_id = cl.id))
+           from classes cl where cl.id = $2 and ",
+        is_staff!("cl.id", "")
+    ))
+    .bind(actor)
+    .bind(class_id)
+    .fetch_optional(db)
+    .await?
+    .ok_or(StoreError::NotFound)
+}
+
+pub struct NewSession {
+    pub starts_at: OffsetDateTime,
+    pub ends_at: OffsetDateTime,
+    pub venue: Option<String>,
+    pub join_url: Option<String>,
+}
+
+pub struct NewClass {
+    pub version_id: Uuid,
+    pub code: String,
+    pub title: String,
+    pub self_paced: bool,
+    pub access_days: Option<i32>,
+    pub capacity: i32,
+    pub starts_on: Date,
+    pub ends_on: Date,
+    pub instructor_emails: Vec<String>,
+    pub sessions: Vec<NewSession>,
+}
+
+/// Mở lớp; người tạo thành điều phối viên của lớp. Mã lớp đã dùng trả `Conflict`.
+pub async fn create(pool: &PgPool, actor: Uuid, class: &NewClass) -> Result<Value, StoreError> {
+    let mut tx = pool.begin().await?;
+    staff::require_coordinator(&mut tx, actor).await?;
+    let attendance: bool = sqlx::query_scalar(
+        "select exists (select 1 from criteria c where c.version_id = v.id and c.kind = 'attendance')
+         from course_versions v where v.id = $1 and v.status = 'published' for share of v",
+    )
+    .bind(class.version_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
+    if class.self_paced && attendance {
+        return Err(StoreError::Invalid { field: "kind", message: "Khóa có điều kiện chuyên cần, không mở lớp tự học được." });
+    }
+    let instructors: Vec<(String, Uuid)> = sqlx::query_as(
+        "select lower(u.email), u.id from users u
+         where lower(u.email) in (select lower(x) from unnest($1::text[]) x) and u.disabled_at is null
+           and exists (select 1 from memberships m
+                       where m.user_id = u.id and m.role = 'instructor' and m.organization_id is null)",
+    )
+    .bind(&class.instructor_emails)
+    .fetch_all(&mut *tx)
+    .await?;
+    if !class.instructor_emails.iter().all(|e| instructors.iter().any(|(found, _)| *found == e.to_lowercase())) {
+        return Err(StoreError::Invalid { field: "instructorEmails", message: "Có email không phải giảng viên." });
+    }
+    let id: Uuid = sqlx::query_scalar(
+        "insert into classes (version_id, code, title, kind, access_days, capacity, starts_on, ends_on)
+         values ($1, $2, $3, $4::class_kind, $5, $6, $7, $8)
+         on conflict (code) do nothing returning id",
+    )
+    .bind(class.version_id)
+    .bind(&class.code)
+    .bind(&class.title)
+    .bind(if class.self_paced { "self_paced" } else { "scheduled" })
+    .bind(class.access_days)
+    .bind(class.capacity)
+    .bind(class.starts_on)
+    .bind(class.ends_on)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::Conflict)?;
+    let instructor_ids: Vec<Uuid> = instructors.into_iter().map(|(_, id)| id).collect();
+    sqlx::query(
+        "insert into class_staff (class_id, user_id, role)
+         select $1::uuid, $2::uuid, 'coordinator'::role_kind
+         union all select $1::uuid, i, 'instructor'::role_kind from unnest($3::uuid[]) i",
+    )
+    .bind(id)
+    .bind(actor)
+    .bind(instructor_ids)
+    .execute(&mut *tx)
+    .await?;
+    for session in &class.sessions {
+        sqlx::query(
+            "insert into class_sessions (class_id, starts_at, ends_at, venue, join_url) values ($1, $2, $3, $4, $5)",
+        )
+        .bind(id)
+        .bind(session.starts_at)
+        .bind(session.ends_at)
+        .bind(&session.venue)
+        .bind(&session.join_url)
+        .execute(&mut *tx)
+        .await?;
+    }
+    let detail = json!({ "versionId": class.version_id });
+    audit::record(&mut tx, Some(actor), None, "class.created", "class", &id.to_string(), detail).await?;
+    let view = one(&mut tx, actor, id).await?;
+    tx.commit().await?;
+    Ok(view)
+}

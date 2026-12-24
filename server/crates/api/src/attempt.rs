@@ -75,15 +75,20 @@ pub async fn submit(
     CurrentUser(user): CurrentUser,
     Ids(attempt_id): Ids<Uuid>,
 ) -> Result<Json<Outcome>, Problem> {
-    let o = grading::submit(&pool, user, attempt_id).await?;
-    Ok(Json(Outcome {
-        attempt_id: o.attempt_id,
-        status: o.status,
-        submitted_at: o.submitted_at,
-        score: o.score,
-        max_score: o.max_score,
-        passed: o.score.map(|s| passed(s, o.max_score, o.pass_percent)),
-    }))
+    Ok(Json(grading::submit(&pool, user, attempt_id).await?.into()))
+}
+
+impl From<grading::Outcome> for Outcome {
+    fn from(o: grading::Outcome) -> Self {
+        Self {
+            attempt_id: o.attempt_id,
+            status: o.status,
+            submitted_at: o.submitted_at,
+            score: o.score,
+            max_score: o.max_score,
+            passed: o.score.map(|s| passed(s, o.max_score, o.pass_percent)),
+        }
+    }
 }
 
 async fn load(pool: &PgPool, user: Uuid, attempt_id: Uuid) -> Result<Attempt, Problem> {
@@ -110,7 +115,7 @@ async fn load(pool: &PgPool, user: Uuid, attempt_id: Uuid) -> Result<Attempt, Pr
 }
 
 /// Chỉ trả phần để hiển thị. Lời giải hay ghi chú của người soạn không ra ngoài.
-fn public_prompt(prompt: &Value) -> Value {
+pub(crate) fn public_prompt(prompt: &Value) -> Value {
     let shown = ["text", "image"].into_iter().filter_map(|k| prompt.get(k).map(|v| (k.to_owned(), v.clone())));
     Value::Object(shown.collect())
 }

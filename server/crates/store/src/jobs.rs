@@ -6,6 +6,8 @@ use crate::StoreError;
 
 pub const PASSWORD_SETUP: &str = "password_setup";
 pub const PASSWORD_RESET: &str = "password_reset";
+/// `payload`: `{enrollment_id}`.
+pub const CERTIFICATE_ISSUED: &str = "certificate_issued";
 pub const MAX_TRIES: i32 = 8;
 
 #[derive(sqlx::FromRow)]
@@ -17,6 +19,16 @@ pub struct Job {
 
 pub async fn enqueue(db: &mut PgConnection, kind: &str, payload: Value) -> Result<(), StoreError> {
     sqlx::query("insert into jobs (kind, payload) values ($1, $2)").bind(kind).bind(payload).execute(db).await?;
+    Ok(())
+}
+
+/// Như `enqueue` cho nhiều việc cùng loại, trong một lệnh.
+pub async fn enqueue_each(db: &mut PgConnection, kind: &str, payloads: Vec<Value>) -> Result<(), StoreError> {
+    sqlx::query("insert into jobs (kind, payload) select $1, p from unnest($2::jsonb[]) p")
+        .bind(kind)
+        .bind(payloads)
+        .execute(db)
+        .await?;
     Ok(())
 }
 

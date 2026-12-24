@@ -36,8 +36,8 @@ pub struct AttemptQuestion {
 pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: Uuid) -> Result<Started, StoreError> {
     let mut tx = pool.begin().await?;
     // Khóa ghi danh để các lần bấm đồng thời xếp hàng. Đề phải thuộc phiên bản của lớp.
-    let max_attempts: i32 = sqlx::query_scalar(
-        "select x.max_attempts from enrollments e
+    let (max_attempts, lapsed): (i32, bool) = sqlx::query_as(
+        "select x.max_attempts, coalesce(e.expires_at < now(), false) from enrollments e
          join classes c on c.id = e.class_id
          join exams x on x.version_id = c.version_id
          where e.id = $2 and e.user_id = $1 and x.id = $3
@@ -65,6 +65,12 @@ pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: U
             return Ok(Started { attempt_id, created: false });
         }
         grading::grade(&mut tx, attempt_id, true).await?;
+    }
+
+    if lapsed {
+        // Hết hạn học: không mở lượt mới, nhưng vẫn giữ việc nộp lượt quá hạn ở trên.
+        tx.commit().await?;
+        return Err(StoreError::EnrollmentExpired);
     }
 
     let number: i32 = sqlx::query_scalar(
