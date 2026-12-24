@@ -3,53 +3,91 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::{StoreError, account, audit, session};
+use crate::{Paging, StoreError, account, audit, session};
 
 pub struct Grant {
     pub role: String,
     pub organization_id: Option<Uuid>,
 }
 
-const USERS: &str = "select jsonb_build_object(
-     'id', u.id, 'email', u.email, 'fullName', u.full_name,
-     'mfaEnabled', u.mfa_enabled_at is not null, 'disabled', u.disabled_at is not null,
-     'roles', coalesce((select jsonb_agg(jsonb_build_object('role', m.role, 'organizationId', m.organization_id)
-                                         order by m.role, m.organization_id)
-                        from memberships m where m.user_id = u.id), '[]'::jsonb))
-   from users u
-   where ($1::uuid is null or u.id = $1)
-     and ($2 = '' or position(lower($2) in lower(u.email)) > 0 or position(lower($2) in lower(u.full_name)) > 0)
-     and ($3::uuid is null or (u.created_at, u.id) < (select c.created_at, c.id from users c where c.id = $3))
-   order by u.created_at desc, u.id desc
-   limit $4";
+/// `AdminUser` của người dùng `u`.
+macro_rules! user_json {
+    () => {
+        "jsonb_build_object('id', u.id, 'email', u.email, 'fullName', u.full_name,
+           'mfaEnabled', u.mfa_enabled_at is not null, 'disabled', u.disabled_at is not null,
+           'roles', coalesce((select jsonb_agg(jsonb_build_object('role', m.role, 'organizationId', m.organization_id)
+                                               order by m.role, m.organization_id)
+                              from memberships m where m.user_id = u.id), '[]'::jsonb))"
+    };
+}
 
-/// Mới tạo trước. `after` là id dòng cuối của trang trước.
-pub async fn list_users(
-    pool: &PgPool,
-    actor: Uuid,
-    query: &str,
-    after: Option<Uuid>,
-    limit: i64,
-) -> Result<Vec<Value>, StoreError> {
+pub struct Filter<'a> {
+    pub term: &'a str,
+    pub role: Option<&'a str>,
+    pub disabled: Option<bool>,
+}
+
+/// Mới tạo trước.
+pub async fn list_users(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging) -> Result<Value, StoreError> {
     account::require_admin(&mut *pool.acquire().await?, actor).await?;
-    Ok(sqlx::query_scalar(USERS)
-        .bind(None::<Uuid>)
-        .bind(query)
-        .bind(after)
-        .bind(limit)
-        .fetch_all(pool)
-        .await?)
+    Ok(sqlx::query_scalar(listing!(
+        concat!(
+            "select u.id, u.created_at from users u
+             where ($2::text is null or exists (select 1 from memberships m
+                                                where m.user_id = u.id and m.role::text = $2))
+               and ($3::bool is null or (u.disabled_at is not null) = $3) and ",
+            contains_text!("u.full_name || ' ' || u.email", "$1")
+        ),
+        "created_at desc, id desc",
+        concat!("(select ", user_json!(), " from users u where u.id = f.id)"),
+        "$4",
+        "$5"
+    ))
+    .bind(filter.term)
+    .bind(filter.role)
+    .bind(filter.disabled)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
+    .await?)
 }
 
 async fn one_user(db: &mut PgConnection, id: Uuid) -> Result<Value, StoreError> {
-    sqlx::query_scalar(USERS)
-        .bind(Some(id))
-        .bind("")
-        .bind(None::<Uuid>)
-        .bind(1_i64)
+    sqlx::query_scalar(concat!("select ", user_json!(), " from users u where u.id = $1"))
+        .bind(id)
         .fetch_optional(db)
         .await?
         .ok_or(StoreError::NotFound)
+}
+
+/// Hồ sơ học tập của một người, ghi danh mới nhất trước. Chỉ quản trị.
+pub async fn user_enrollments(pool: &PgPool, actor: Uuid, user_id: Uuid, page: Paging) -> Result<Value, StoreError> {
+    let mut db = pool.acquire().await?;
+    account::require_admin(&mut db, actor).await?;
+    one_user(&mut db, user_id).await?;
+    Ok(sqlx::query_scalar(listing!(
+        "select e.id, e.created_at from enrollments e where e.user_id = $1",
+        "created_at desc, id desc",
+        concat!(
+            "(select jsonb_build_object('enrollmentId', e.id, 'classId', cl.id, 'classCode', cl.code,
+                 'classTitle', cl.title, 'startsOn', cl.starts_on,
+                 'courseTitle', (select co.title from course_versions v join courses co on co.id = v.course_id
+                                 where v.id = cl.version_id),
+                 'released', exists (select 1 from decisions d where d.enrollment_id = e.id),
+                 'certificateCode', ",
+            certificate_code!(),
+            ") || ",
+            progress!(),
+            " from enrollments e join classes cl on cl.id = e.class_id where e.id = f.id)"
+        ),
+        "$2",
+        "$3"
+    ))
+    .bind(user_id)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(&mut *db)
+    .await?)
 }
 
 /// Email đã có trả `Conflict`.
@@ -74,9 +112,67 @@ pub async fn create_user(
     Ok(view)
 }
 
+/// Xếp hàng mọi thay đổi có thể làm mất quản trị, để hai người không gỡ nhau cùng lúc.
+async fn lock_admins(db: &mut PgConnection) -> Result<(), StoreError> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('lms.admins', 0))").execute(db).await?;
+    Ok(())
+}
+
+/// Sau thay đổi vẫn còn ít nhất một quản trị đang hoạt động, không thì `Conflict`.
+async fn keep_an_admin(db: &mut PgConnection) -> Result<(), StoreError> {
+    let left: bool = sqlx::query_scalar(
+        "select exists (select 1 from memberships m join users u on u.id = m.user_id
+                        where m.role = 'admin' and u.disabled_at is null)",
+    )
+    .fetch_one(db)
+    .await?;
+    left.then_some(()).ok_or(StoreError::Conflict)
+}
+
+/// Khóa hoặc mở tài khoản. Khóa thì xóa mọi phiên và liên kết đặt mật khẩu. Không tự khóa mình.
+pub async fn set_status(
+    pool: &PgPool,
+    actor: Uuid,
+    user_id: Uuid,
+    disabled: bool,
+    reason: &str,
+) -> Result<Value, StoreError> {
+    let mut tx = pool.begin().await?;
+    lock_admins(&mut tx).await?;
+    account::require_admin(&mut tx, actor).await?;
+    lock_user(&mut tx, user_id).await?;
+    if actor == user_id && disabled {
+        return Err(StoreError::Conflict);
+    }
+    let changed = sqlx::query(
+        "update users set disabled_at = case when $2 then now() end
+         where id = $1 and (disabled_at is not null) <> $2",
+    )
+    .bind(user_id)
+    .bind(disabled)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        == 1;
+    keep_an_admin(&mut tx).await?;
+    if disabled {
+        session::delete_all(&mut *tx, user_id).await?;
+        sqlx::query("delete from password_tokens where user_id = $1").bind(user_id).execute(&mut *tx).await?;
+    }
+    if changed {
+        let action = if disabled { "user.disabled" } else { "user.enabled" };
+        let detail = json!({ "reason": reason });
+        audit::record(&mut tx, Some(actor), None, action, "user", &user_id.to_string(), detail).await?;
+    }
+    let view = one_user(&mut tx, user_id).await?;
+    tx.commit().await?;
+    Ok(view)
+}
+
 /// Thay toàn bộ vai trò và xóa mọi phiên. Không tự bỏ quyền quản trị của mình.
 pub async fn set_roles(pool: &PgPool, actor: Uuid, user_id: Uuid, grants: &[Grant]) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
+    lock_admins(&mut tx).await?;
     account::require_admin(&mut tx, actor).await?;
     lock_user(&mut tx, user_id).await?;
     if actor == user_id && !grants.iter().any(|g| g.role == "admin") {
@@ -84,6 +180,7 @@ pub async fn set_roles(pool: &PgPool, actor: Uuid, user_id: Uuid, grants: &[Gran
     }
     sqlx::query("delete from memberships where user_id = $1").bind(user_id).execute(&mut *tx).await?;
     insert_grants(&mut tx, user_id, grants).await?;
+    keep_an_admin(&mut tx).await?;
     session::delete_all(&mut *tx, user_id).await?;
     let detail = json!({ "roles": describe(grants) });
     audit::record(&mut tx, Some(actor), None, "user.roles_changed", "user", &user_id.to_string(), detail).await?;

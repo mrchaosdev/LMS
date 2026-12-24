@@ -13,8 +13,9 @@ use uuid::Uuid;
 use crate::{
     Problem,
     auth::Admin,
-    cursor::{self, Page},
     ids::Ids,
+    input::{choice, date, reason, term},
+    paging::Page,
 };
 
 #[derive(Deserialize)]
@@ -39,10 +40,28 @@ pub struct RolesInput {
 }
 
 #[derive(Deserialize)]
-pub struct ListParams {
-    cursor: Option<String>,
-    q: Option<String>,
+#[serde(deny_unknown_fields)]
+pub struct StatusInput {
+    disabled: bool,
+    reason: String,
 }
+
+#[derive(Deserialize)]
+pub struct UserParams {
+    q: Option<String>,
+    role: Option<String>,
+    status: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct AuditParams {
+    q: Option<String>,
+    action: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+}
+
+const ROLES: [&str; 7] = ["learner", "instructor", "coordinator", "course_owner", "employer", "finance", "admin"];
 
 fn grants(input: Vec<RoleGrant>) -> Result<Vec<admin::Grant>, Problem> {
     let invalid = |message| Problem::invalid().with_field("roles", message);
@@ -58,26 +77,40 @@ fn grants(input: Vec<RoleGrant>) -> Result<Vec<admin::Grant>, Problem> {
         .collect()
 }
 
-fn id_of(item: &Value) -> String {
-    match &item["id"] {
-        Value::String(id) => id.clone(),
-        other => other.to_string(),
-    }
-}
-
 pub async fn list_users(
     State(pool): State<PgPool>,
     Admin(actor): Admin,
-    params: Result<Query<ListParams>, QueryRejection>,
-) -> Result<Json<Page<Value>>, Problem> {
+    page: Page,
+    params: Result<Query<UserParams>, QueryRejection>,
+) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let query = params.q.unwrap_or_default();
-    if query.chars().count() > 100 || query.contains('\0') {
-        return Err(Problem::invalid().with_field("q", "Tối đa 100 ký tự."));
-    }
-    let after = cursor::decode::<Uuid>(params.cursor.as_deref())?;
-    let users = admin::list_users(&pool, actor, &query, after, cursor::FETCH).await?;
-    Ok(Json(cursor::page(users, id_of)))
+    let status = choice(params.status.as_deref(), &["active", "disabled"], "status")?;
+    let filter = admin::Filter {
+        term: term(params.q.as_deref())?,
+        role: choice(params.role.as_deref(), &ROLES, "role")?,
+        disabled: status.map(|s| s == "disabled"),
+    };
+    Ok(page.respond(admin::list_users(&pool, actor, &filter, page.window()).await?))
+}
+
+pub async fn user_enrollments(
+    State(pool): State<PgPool>,
+    Admin(actor): Admin,
+    Ids(user_id): Ids<Uuid>,
+    page: Page,
+) -> Result<Json<Value>, Problem> {
+    Ok(page.respond(admin::user_enrollments(&pool, actor, user_id, page.window()).await?))
+}
+
+pub async fn set_status(
+    State(pool): State<PgPool>,
+    Admin(actor): Admin,
+    Ids(user_id): Ids<Uuid>,
+    body: Result<Json<StatusInput>, JsonRejection>,
+) -> Result<Json<Value>, Problem> {
+    let Json(input) = body.map_err(|_| Problem::invalid())?;
+    let reason = reason(&input.reason)?;
+    Ok(Json(admin::set_status(&pool, actor, user_id, input.disabled, reason).await?))
 }
 
 pub async fn create_user(
@@ -117,10 +150,20 @@ pub async fn reset_mfa(
 pub async fn list_audit(
     State(pool): State<PgPool>,
     Admin(actor): Admin,
-    params: Result<Query<ListParams>, QueryRejection>,
-) -> Result<Json<Page<Value>>, Problem> {
+    page: Page,
+    params: Result<Query<AuditParams>, QueryRejection>,
+) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let before = cursor::decode::<i64>(params.cursor.as_deref())?;
-    let entries = audit::list(&pool, actor, before, cursor::FETCH).await?;
-    Ok(Json(cursor::page(entries, id_of)))
+    let day = |raw: Option<&str>, field| raw.filter(|v| !v.is_empty()).map(|v| date(v, field)).transpose();
+    let action = params.action.as_deref().filter(|v| !v.is_empty());
+    if action.is_some_and(|a| a.chars().count() > 60 || a.contains('\0')) {
+        return Err(Problem::invalid().with_field("action", "Tối đa 60 ký tự."));
+    }
+    let filter = audit::Filter {
+        term: term(params.q.as_deref())?,
+        action,
+        from: day(params.from.as_deref(), "from")?,
+        to: day(params.to.as_deref(), "to")?,
+    };
+    Ok(page.respond(audit::list(&pool, actor, &filter, page.window()).await?))
 }

@@ -5,56 +5,63 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
-    StoreError, account, audit,
+    Paging, StoreError, account, audit,
     staff::{self, Role},
 };
 
-/// Một trang học viên xếp theo họ tên. `state`: `ready`, `held`, `released` hoặc bỏ trống.
+/// Học viên xếp theo họ tên. `state`: `ready`, `held`, `released` hoặc bỏ trống.
 pub async fn learners(
     pool: &PgPool,
     actor: Uuid,
     class_id: Uuid,
+    term: &str,
     state: Option<&str>,
-    after: Option<Uuid>,
-    limit: i64,
-) -> Result<Vec<Value>, StoreError> {
+    page: Paging,
+) -> Result<Value, StoreError> {
     staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Any).await?;
-    Ok(sqlx::query_scalar(concat!(
-        "with rows as (
-           select e.id, u.full_name, u.email, e.expires_at, o.name as organization, cl.version_id,
-             case when exists (select 1 from decisions d where d.enrollment_id = e.id) then 'released'
-                  when ",
-        has_open_requirement!(),
-        " then 'held' else 'ready' end as state, ",
-        certificate_code!(),
-        " as certificate
-           from enrollments e
-           join classes cl on cl.id = e.class_id
-           join users u on u.id = e.user_id
-           left join organizations o on o.id = e.organization_id
-           where cl.id = $2 and ",
-        is_staff!("cl.id", ""),
-        "), page as (
-           select * from rows
-           where ($3::text is null or state = $3)
-             and ($4::uuid is null or (full_name, id) >
-                  (select p.full_name, p.id from rows p where p.id = $4))
-           order by full_name, id limit $5)
-         select jsonb_build_object('enrollmentId', e.id, 'fullName', e.full_name, 'email', e.email,
-           'organizationName', e.organization, 'state', e.state, 'certificateCode', e.certificate,
-           'expiresAt', ",
-        utc!("e.expires_at"),
-        ", 'evidence', (select coalesce(jsonb_agg(jsonb_build_object('criterionId', c.id, 'status', ",
-        latest_status!(),
-        ") order by c.position), '[]'::jsonb) from criteria c where c.version_id = e.version_id))
-         from page e order by e.full_name, e.id"
+    Ok(sqlx::query_scalar(listing!(
+        concat!(
+            "select * from (
+               select e.id, u.full_name,
+                 case when exists (select 1 from decisions d where d.enrollment_id = e.id) then 'released'
+                      when ",
+            has_open_requirement!(),
+            " then 'held' else 'ready' end as state
+               from enrollments e
+               join classes cl on cl.id = e.class_id
+               join users u on u.id = e.user_id
+               where cl.id = $2 and ",
+            is_staff!("cl.id", ""),
+            " and ",
+            contains_text!("u.full_name || ' ' || u.email", "$3"),
+            ") x where ($4::text is null or x.state = $4)"
+        ),
+        "full_name, id",
+        concat!(
+            "(select jsonb_build_object('enrollmentId', e.id, 'fullName', u.full_name, 'email', u.email,
+                 'organizationName', o.name, 'state', f.state, 'certificateCode', ",
+            certificate_code!(),
+            ", 'expiresAt', ",
+            utc!("e.expires_at"),
+            ", 'evidence', (select coalesce(jsonb_agg(jsonb_build_object('criterionId', c.id, 'status', ",
+            latest_status!(),
+            ") order by c.position), '[]'::jsonb) from criteria c where c.version_id = cl.version_id))
+               from enrollments e
+               join classes cl on cl.id = e.class_id
+               join users u on u.id = e.user_id
+               left join organizations o on o.id = e.organization_id
+               where e.id = f.id)"
+        ),
+        "$5",
+        "$6"
     ))
     .bind(actor)
     .bind(class_id)
+    .bind(term)
     .bind(state)
-    .bind(after)
-    .bind(limit)
-    .fetch_all(pool)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
     .await?)
 }
 

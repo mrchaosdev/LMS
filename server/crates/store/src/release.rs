@@ -8,18 +8,19 @@ use crate::{
     staff::{self, Role},
 };
 
-/// Người chưa công bố và lý do giữ lại của từng người; không lý do nghĩa là đủ điều kiện.
+/// Người chưa công bố và lý do giữ lại của từng người. `own` là ghi danh của chính người công bố.
 #[derive(sqlx::FromRow)]
 pub struct Candidate {
     pub enrollment_id: Uuid,
     pub full_name: String,
     pub reasons: Value,
+    own: bool,
 }
 
 /// `viewer` là người sẽ công bố: kết quả thực hành do chính họ ghi, và ghi danh của chính họ, bị giữ lại.
 async fn candidates(db: &mut PgConnection, viewer: Uuid, class_id: Uuid) -> Result<Vec<Candidate>, StoreError> {
     Ok(sqlx::query_as(
-        "select e.id as enrollment_id, u.full_name,
+        "select e.id as enrollment_id, u.full_name, e.user_id = $1 as own,
                 coalesce(jsonb_agg(jsonb_build_object('kind', r.kind, 'criterionId', c.id) order by c.position)
                          filter (where r.kind is not null), '[]'::jsonb) as reasons
          from enrollments e
@@ -46,10 +47,10 @@ async fn candidates(db: &mut PgConnection, viewer: Uuid, class_id: Uuid) -> Resu
 }
 
 fn is_ready(candidate: &Candidate) -> bool {
-    candidate.reasons.as_array().is_some_and(Vec::is_empty)
+    !candidate.own && candidate.reasons.as_array().is_some_and(Vec::is_empty)
 }
 
-/// Chỉ điều phối viên của lớp. Trả (đủ điều kiện, bị giữ lại).
+/// Điều phối viên của lớp hoặc quản trị. Trả (đủ điều kiện, bị giữ lại).
 pub async fn preview(pool: &PgPool, actor: Uuid, class_id: Uuid) -> Result<(Vec<Candidate>, Vec<Candidate>), StoreError> {
     let mut db = pool.acquire().await?;
     staff::require(&mut db, actor, class_id, Role::Coordinator).await?;
@@ -61,8 +62,8 @@ pub struct Released {
     pub held: usize,
 }
 
-/// Công bố đúng `expected` người đủ điều kiện lúc này, không thì `Conflict` và không ai được công bố.
-pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: usize) -> Result<Released, StoreError> {
+/// `expected` phải đúng bằng tập người đủ điều kiện lúc này, không thì `Conflict` và không ai được công bố.
+pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: &[Uuid]) -> Result<Released, StoreError> {
     let mut tx = pool.begin().await?;
     staff::require(&mut tx, actor, class_id, Role::Coordinator).await?;
     // Khóa lớp rồi mọi ghi danh: chặn công bố song song, ghi danh và ghi bằng chứng tới khi xong.
@@ -73,10 +74,13 @@ pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: usize
         .await?;
     let (ready, held): (Vec<Candidate>, Vec<Candidate>) =
         candidates(&mut tx, actor, class_id).await?.into_iter().partition(is_ready);
-    if ready.len() != expected {
+    let mut ids: Vec<Uuid> = ready.iter().map(|c| c.enrollment_id).collect();
+    ids.sort_unstable();
+    let mut expected = expected.to_vec();
+    expected.sort_unstable();
+    if ids != expected {
         return Err(StoreError::Conflict);
     }
-    let ids: Vec<Uuid> = ready.iter().map(|c| c.enrollment_id).collect();
     sqlx::query("insert into decisions (enrollment_id, passed, released_by) select x, true, $2 from unnest($1::uuid[]) x")
         .bind(&ids)
         .bind(actor)

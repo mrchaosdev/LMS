@@ -198,6 +198,11 @@ pub async fn ready_learner(app: &TestApp, room: &Classroom) -> Learner {
     who
 }
 
+/// Thân `releaseResults` cho đúng những người này.
+pub fn release_of(learners: &[&Learner]) -> Value {
+    json!({ "enrollmentIds": learners.iter().map(|l| l.enrollment).collect::<Vec<_>>() })
+}
+
 pub async fn count(app: &TestApp, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(&app.pool).await.expect(sql)
 }

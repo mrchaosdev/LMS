@@ -62,8 +62,8 @@ async fn created_user_sets_a_password_from_the_mail() {
     assert!(!audit.to_string().contains("moi@example.test"));
     let (status, found) = app.get(&admin, "/api/admin/users?q=MOI%40").await;
     assert_eq!((status, found["items"].as_array().map(Vec::len)), (StatusCode::OK, Some(1)));
-    assert!(found["nextCursor"].is_null());
-    assert_eq!(app.get(&admin, "/api/admin/users?cursor=zz").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!((&found["total"], &found["page"], &found["pageSize"]), (&json!(1), &json!(1), &json!(20)));
+    assert_eq!(app.get(&admin, "/api/admin/users?pageSize=30").await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]

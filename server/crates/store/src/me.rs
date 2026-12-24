@@ -3,7 +3,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::StoreError;
+use crate::{Paging, StoreError};
 
 /// `MyEnrollment` của ghi danh `e`, lớp `cl`.
 macro_rules! summary {
@@ -17,24 +17,33 @@ macro_rules! summary {
             ", 'released', exists (select 1 from decisions d where d.enrollment_id = e.id),
                'certificateCode', ",
             certificate_code!(),
-            ", 'total', (select count(*) from criteria c where c.version_id = cl.version_id and c.required),
-               'done', (select count(*) from criteria c where c.version_id = cl.version_id and c.required and ",
-            latest_status!(),
-            " in ('met', 'exempt')))"
+            ") || ",
+            progress!()
         )
     };
 }
 
-/// Tối đa 100, ghi danh mới nhất trước.
-pub async fn list(pool: &PgPool, user_id: Uuid) -> Result<Vec<Value>, StoreError> {
-    Ok(sqlx::query_scalar(concat!(
-        "select ",
-        summary!(),
-        " from enrollments e join classes cl on cl.id = e.class_id
-         where e.user_id = $1 order by e.created_at desc, e.id desc limit 100"
+/// Đang học trước, rồi ghi danh mới nhất trước. `finished`: đã công bố hoặc đã hết hạn học.
+pub async fn list(pool: &PgPool, user_id: Uuid, finished: Option<bool>, page: Paging) -> Result<Value, StoreError> {
+    Ok(sqlx::query_scalar(listing!(
+        "select * from (
+           select e.id, e.created_at,
+                  coalesce(e.expires_at < now(), false)
+                  or exists (select 1 from decisions d where d.enrollment_id = e.id) as finished
+           from enrollments e where e.user_id = $1) x
+         where ($2::bool is null or x.finished = $2)",
+        "finished, created_at desc, id desc",
+        concat!(
+            "(select ", summary!(), " from enrollments e join classes cl on cl.id = e.class_id where e.id = f.id)"
+        ),
+        "$3",
+        "$4"
     ))
     .bind(user_id)
-    .fetch_all(pool)
+    .bind(finished)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
     .await?)
 }
 

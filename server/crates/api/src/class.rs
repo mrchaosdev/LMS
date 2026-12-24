@@ -10,36 +10,51 @@ use lms_domain::account::clean_email;
 use lms_store::{PgPool, class, enrollment};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use time::{Date, Month, OffsetDateTime};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
     Problem,
     auth::CurrentUser,
-    cursor::{self, Page},
     ids::Ids,
-    input::{reason, text},
+    input::{choice, date, reason, term, text},
+    paging::Page,
 };
 
 #[derive(Deserialize)]
 pub struct ListParams {
-    cursor: Option<String>,
+    q: Option<String>,
+    status: Option<String>,
+    kind: Option<String>,
     state: Option<String>,
 }
 
-pub async fn versions(State(pool): State<PgPool>, CurrentUser(user): CurrentUser) -> Result<Json<Vec<Value>>, Problem> {
-    Ok(Json(class::published_versions(&pool, user).await?))
+type Params = Result<Query<ListParams>, QueryRejection>;
+
+pub async fn versions(
+    State(pool): State<PgPool>,
+    CurrentUser(user): CurrentUser,
+    page: Page,
+    params: Params,
+) -> Result<Json<Value>, Problem> {
+    let Query(params) = params.map_err(|_| Problem::invalid())?;
+    let listing = class::published_versions(&pool, user, term(params.q.as_deref())?, page.window()).await?;
+    Ok(page.respond(listing))
 }
 
 pub async fn list(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
-    params: Result<Query<ListParams>, QueryRejection>,
-) -> Result<Json<Page<Value>>, Problem> {
+    page: Page,
+    params: Params,
+) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let after = cursor::decode::<Uuid>(params.cursor.as_deref())?;
-    let classes = class::list(&pool, user, after, cursor::FETCH).await?;
-    Ok(Json(cursor::page(classes, |c| c["id"].as_str().unwrap_or_default().to_owned())))
+    let filter = class::Filter {
+        term: term(params.q.as_deref())?,
+        status: choice(params.status.as_deref(), &["upcoming", "running", "ended"], "status")?,
+        kind: choice(params.kind.as_deref(), &["scheduled", "self_paced"], "kind")?,
+    };
+    Ok(page.respond(class::list(&pool, user, &filter, page.window()).await?))
 }
 
 pub async fn detail(
@@ -74,20 +89,6 @@ pub struct ClassInput {
     ends_on: String,
     instructor_emails: Vec<String>,
     sessions: Vec<SessionInput>,
-}
-
-/// `YYYY-MM-DD`.
-fn date(raw: &str, field: &'static str) -> Result<Date, Problem> {
-    let mut parts = raw.splitn(3, '-');
-    let mut parsed = || {
-        let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
-        if raw.len() != 10 || year.len() != 4 || month.len() != 2 {
-            return None;
-        }
-        let month = Month::try_from(month.parse::<u8>().ok()?).ok()?;
-        Date::from_calendar_date(year.parse().ok()?, month, day.parse().ok()?).ok()
-    };
-    parsed().ok_or_else(|| Problem::invalid().with_field(field, "Ngày sai dạng."))
 }
 
 fn session(input: SessionInput) -> Result<class::NewSession, Problem> {
@@ -164,16 +165,13 @@ pub async fn learners(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
     Ids(class_id): Ids<Uuid>,
-    params: Result<Query<ListParams>, QueryRejection>,
-) -> Result<Json<Page<Value>>, Problem> {
+    page: Page,
+    params: Params,
+) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let state = params.state.as_deref();
-    if state.is_some_and(|s| !["ready", "held", "released"].contains(&s)) {
-        return Err(Problem::invalid().with_field("state", "Trạng thái không tồn tại."));
-    }
-    let after = cursor::decode::<Uuid>(params.cursor.as_deref())?;
-    let rows = enrollment::learners(&pool, user, class_id, state, after, cursor::FETCH).await?;
-    Ok(Json(cursor::page(rows, |r| r["enrollmentId"].as_str().unwrap_or_default().to_owned())))
+    let state = choice(params.state.as_deref(), &["ready", "held", "released"], "state")?;
+    let q = term(params.q.as_deref())?;
+    Ok(page.respond(enrollment::learners(&pool, user, class_id, q, state, page.window()).await?))
 }
 
 #[derive(Deserialize)]

@@ -9,12 +9,12 @@ Cột GĐ là giai đoạn sẽ làm. Một điểm chạm chỉ xong khi cả c
 | Mã | Điểm chạm | Phải xử lý | GĐ |
 |---|---|---|---|
 | V1 | Trang chủ: học gì, cho ai, bắt đầu từ đâu | Điện thoại, mạng chậm, tắt chuyển động | 1 |
-| V2 | Danh mục khóa: tìm, lọc theo lĩnh vực, hình thức, ngày, nơi học | Không có kết quả thì gợi ý khóa gần nhất | 4 |
-| V3 | Trang khóa: đề cương, giảng viên, điều kiện đạt, giá, lịch | Hết chỗ, chưa có lịch, khóa ngừng mở | 4 |
+| V2 | Danh mục khóa: tìm, lọc theo lĩnh vực, hình thức, ngày, nơi học | Không có kết quả thì gợi ý khóa gần nhất | 1 |
+| V3 | Trang khóa: đề cương, giảng viên, điều kiện đạt, giá, lịch | Hết chỗ, chưa có lịch, khóa ngừng mở | 1 |
 | V4 | Học thử một bài | Không cần tài khoản, không lưu điểm | 5 |
 | V5 | Báo khi có lịch mới, danh sách chờ | Xác nhận email, hủy nhận bằng một lần bấm | 5 |
-| V6 | Yêu cầu báo giá cho doanh nghiệp | Chống gửi rác, hẹn thời gian trả lời | 4 |
-| V7 | Đăng ký cá nhân, xác nhận email | Email đã có tài khoản, thư không tới, gửi lại thư | 4 |
+| V6 | Yêu cầu báo giá cho doanh nghiệp | Chống gửi rác, hẹn thời gian trả lời | 1 |
+| V7 | Đăng ký cá nhân, xác nhận email | Email đã có tài khoản, thư không tới, gửi lại thư | 1 |
 | V8 | Đặt chỗ, thanh toán, nhận hóa đơn | Trả tiền xong nhưng mất mạng, trả thừa, trả thiếu, trả hai lần | 4 |
 | V9 | Tra chứng chỉ bằng mã hoặc QR | Sai mã, đã thu hồi, đã thay thế, hết hạn | 1 |
 | V10 | Câu hỏi thường gặp, liên hệ hỗ trợ | Ngoài giờ làm việc | 7 |

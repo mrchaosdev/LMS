@@ -39,7 +39,7 @@ async fn require_session(db: &mut PgConnection, class_id: Uuid, session_id: Uuid
         .ok_or(StoreError::NotFound)
 }
 
-/// Ghi điểm danh, chỉ giảng viên. `enrollments` không trùng nhau, `present` cùng thứ tự.
+/// Ghi điểm danh: giảng viên của lớp hoặc quản trị. `enrollments` không trùng nhau, `present` cùng thứ tự.
 pub async fn save_attendance(
     pool: &PgPool,
     actor: Uuid,
@@ -92,6 +92,9 @@ pub async fn save_attendance(
     .execute(&mut *tx)
     .await?;
     from_attendance(&mut tx, enrollments).await?;
+    let detail = json!({ "classId": class_id, "entries": enrollments.len() });
+    audit::record(&mut tx, Some(actor), None, "attendance.saved", "class_session", &session_id.to_string(), detail)
+        .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -305,7 +308,12 @@ pub async fn record(
     if kind != "practical" && kind != "manual" {
         return Err(StoreError::Invalid { field: "criterionId", message: "Điều kiện này do hệ thống ghi." });
     }
-    let (entry, _) = append(&mut tx, actor, enrollment_id, criterion_id, status, note).await?;
+    let (entry, added) = append(&mut tx, actor, enrollment_id, criterion_id, status, note).await?;
+    if added {
+        let detail = json!({ "criterionId": criterion_id, "status": status });
+        audit::record(&mut tx, Some(actor), None, "evidence.recorded", "enrollment", &enrollment_id.to_string(), detail)
+            .await?;
+    }
     tx.commit().await?;
     Ok(entry)
 }

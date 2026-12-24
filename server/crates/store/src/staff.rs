@@ -21,15 +21,18 @@ impl Role {
     }
 }
 
-/// Người gọi phải được phân vào lớp với vai `role`.
+/// Người gọi phải được phân vào lớp với vai `role`, hoặc là quản trị. Lớp không tồn tại cũng `NotFound`.
 pub(crate) async fn require(db: &mut PgConnection, actor: Uuid, class_id: Uuid, role: Role) -> Result<(), StoreError> {
-    let allowed: bool =
-        sqlx::query_scalar(concat!("select ", is_staff!("$2", "and ($3 = '' or s.role::text = $3)")))
-            .bind(actor)
-            .bind(class_id)
-            .bind(role.filter())
-            .fetch_one(db)
-            .await?;
+    let allowed: bool = sqlx::query_scalar(concat!(
+        "select exists (select 1 from classes cl where cl.id = $2 and ",
+        is_staff!("cl.id", "and ($3 = '' or s.role::text = $3)"),
+        ")"
+    ))
+    .bind(actor)
+    .bind(class_id)
+    .bind(role.filter())
+    .fetch_one(db)
+    .await?;
     allowed.then_some(()).ok_or(StoreError::NotFound)
 }
 
@@ -53,11 +56,11 @@ pub(crate) async fn lock_enrollment(
     .ok_or(StoreError::NotFound)
 }
 
-/// Vai điều phối viên nội bộ, dùng cho việc chưa gắn với lớp nào.
+/// Điều phối viên nội bộ hoặc quản trị, dùng cho việc chưa gắn với lớp nào.
 pub(crate) async fn require_coordinator(db: &mut PgConnection, actor: Uuid) -> Result<(), StoreError> {
     let allowed: bool = sqlx::query_scalar(
         "select exists (select 1 from memberships
-                        where user_id = $1 and role = 'coordinator' and organization_id is null)",
+                        where user_id = $1 and role in ('coordinator', 'admin') and organization_id is null)",
     )
     .bind(actor)
     .fetch_one(db)

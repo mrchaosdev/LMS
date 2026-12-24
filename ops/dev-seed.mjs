@@ -27,7 +27,7 @@ if (process.argv[2] === "reset") {
   const pkg = await fetch(`${base}/scorm/packages`, { method: "POST", body, headers: { ...headers, "Content-Type": "application/zip" } });
   if (!pkg.ok) throw new Error(`nhập gói mẫu: ${pkg.status}`);
   const { id } = await pkg.json();
-  for (const f of ["class.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
+  for (const f of ["class.sql", "catalog.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
   // Phiên có token đoán được chỉ dành cho test tự động.
   psql(name, ["-c", "delete from sessions"]);
   const password = randomBytes(9).toString("base64url") + "-dev";

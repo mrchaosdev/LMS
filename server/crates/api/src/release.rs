@@ -1,4 +1,6 @@
 //! Công bố kết quả và chứng chỉ, gồm trang tra công khai.
+use std::collections::HashSet;
+
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
@@ -45,7 +47,7 @@ pub async fn preview(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ReleaseInput {
-    expected_ready: u32,
+    enrollment_ids: Vec<Uuid>,
 }
 
 pub async fn release(
@@ -55,10 +57,12 @@ pub async fn release(
     body: Result<Json<ReleaseInput>, JsonRejection>,
 ) -> Result<Json<Value>, Problem> {
     let Json(input) = body.map_err(|_| Problem::invalid())?;
-    if input.expected_ready == 0 {
-        return Err(Problem::invalid().with_field("expectedReady", "Phải từ 1 trở lên."));
+    let ids = input.enrollment_ids;
+    let mut seen = HashSet::new();
+    if ids.is_empty() || ids.len() > 1000 || !ids.iter().all(|id| seen.insert(id)) {
+        return Err(Problem::invalid().with_field("enrollmentIds", "Từ 1 đến 1000 người, không trùng."));
     }
-    let result = release::release(&pool, user, class_id, input.expected_ready as usize).await?;
+    let result = release::release(&pool, user, class_id, &ids).await?;
     Ok(Json(json!({ "released": result.released, "held": result.held })))
 }
 

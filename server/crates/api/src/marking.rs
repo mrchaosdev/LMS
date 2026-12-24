@@ -7,14 +7,15 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{Problem, attempt, auth::CurrentUser, ids::Ids};
+use crate::{Problem, attempt, auth::CurrentUser, ids::Ids, paging::Page};
 
 pub async fn queue(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
     Ids(class_id): Ids<Uuid>,
-) -> Result<Json<Vec<Value>>, Problem> {
-    Ok(Json(marking::queue(&pool, user, class_id).await?))
+    page: Page,
+) -> Result<Json<Value>, Problem> {
+    Ok(page.respond(marking::queue(&pool, user, class_id, page.window()).await?))
 }
 
 pub async fn essays(

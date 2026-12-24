@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { at, walk, report } from "./lib.mjs";
 
 const E = [];
-const TOP = new Set([".claude", ".git", ".gitignore", ".env", ".env.example", ".phase.json", ".github", "CLAUDE.md", "README.md", "Cargo.toml", "Cargo.lock",
+const TOP = new Set([".claude", ".git", ".gitignore", ".env", ".env.example", ".dev-login", ".phase.json", ".github", "CLAUDE.md", "README.md", "Cargo.toml", "Cargo.lock",
   "package.json", "package-lock.json", "playwright.config.ts", "compose.yaml", "contracts", "design", "docs", "ops", "reports", "scorm", "scripts", "server", "tests", "web", "node_modules", "target", "test-results"]);
 for (const n of readdirSync(at("."))) if (!TOP.has(n)) E.push(`ST01 ${n}: không thuộc cấu trúc gốc`);
 

@@ -19,12 +19,12 @@ async fn release_issues_once_and_certificate_can_be_checked_and_withdrawn() {
     assert_eq!(preview["held"][0]["reasons"].as_array().map(Vec::len), Some(3));
 
     let release = room.path("/release");
-    let stale = json!({ "expectedReady": 2 });
+    let stale = release_of(&[&done, &waiting]);
     assert_eq!(app.post(&room.coordinator, &release, Some(stale)).await.0, StatusCode::CONFLICT);
     assert_eq!(count(&app, "select count(*) from decisions").await, 0);
-    let zero = json!({ "expectedReady": 0 });
+    let zero = release_of(&[]);
     assert_eq!(app.post(&room.coordinator, &release, Some(zero)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-    let body = json!({ "expectedReady": 1 });
+    let body = release_of(&[&done]);
     let (status, result) = app.post(&room.coordinator, &release, Some(body.clone())).await;
     assert_eq!((status, result), (StatusCode::OK, json!({ "released": 1, "held": 1 })));
     assert_eq!(app.post(&room.coordinator, &release, Some(body)).await.0, StatusCode::CONFLICT);
@@ -41,8 +41,8 @@ async fn release_issues_once_and_certificate_can_be_checked_and_withdrawn() {
     assert_eq!((status, &problem["code"]), (StatusCode::CONFLICT, &json!("already_released")));
 
     let (_, mine) = app.get(&done.user, "/api/me/enrollments").await;
-    assert_eq!((&mine[0]["released"], &mine[0]["done"], &mine[0]["total"]), (&json!(true), &json!(3), &json!(3)));
-    let code = mine[0]["certificateCode"].as_str().expect("mã chứng chỉ");
+    assert_eq!((&mine["items"][0]["released"], &mine["items"][0]["done"], &mine["items"][0]["total"]), (&json!(true), &json!(3), &json!(3)));
+    let code = mine["items"][0]["certificateCode"].as_str().expect("mã chứng chỉ");
     let verify = format!("/api/certificates/{code}");
     let (status, certificate) = app.send(Method::GET, &verify, None, None, None).await;
     assert_eq!(status, StatusCode::OK);
@@ -67,11 +67,12 @@ async fn release_issues_once_and_certificate_can_be_checked_and_withdrawn() {
 async fn two_releases_at_once_publish_once() {
     let app = TestApp::new().await;
     let room = classroom(&app, false).await;
+    let mut ready = Vec::new();
     for _ in 0..3 {
-        ready_learner(&app, &room).await;
+        ready.push(ready_learner(&app, &room).await);
     }
     let path = room.path("/release");
-    let body = json!({ "expectedReady": 3 });
+    let body = release_of(&ready.iter().collect::<Vec<_>>());
     let (first, second) = tokio::join!(
         app.post(&room.coordinator, &path, Some(body.clone())),
         app.post(&room.coordinator, &path, Some(body.clone())),
@@ -81,6 +82,23 @@ async fn two_releases_at_once_publish_once() {
     assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
     assert_eq!(count(&app, "select count(*) from certificates").await, 3);
     assert_eq!(count(&app, "select count(*) from jobs where kind = 'certificate_issued'").await, 3);
+}
+
+#[tokio::test]
+async fn another_person_with_the_same_count_is_not_released() {
+    let app = TestApp::new().await;
+    let room = classroom(&app, false).await;
+    let seen = ready_learner(&app, &room).await;
+    let swapped = learner(&app, &room).await;
+    // Sau khi xem trước: người cũ bị chấm lại không đạt, người khác vừa đủ điều kiện.
+    let record = json!({ "criterionId": room.practical, "status": "failed" });
+    let path = format!("/api/enrollments/{}/evidence", seen.enrollment);
+    assert_eq!(app.post(&room.instructor, &path, Some(record)).await.0, StatusCode::OK);
+    attend_and_practise(&app, &room, &swapped).await;
+    take_exam(&app, &room, &swapped).await;
+    let release = room.path("/release");
+    assert_eq!(app.post(&room.coordinator, &release, Some(release_of(&[&seen]))).await.0, StatusCode::CONFLICT);
+    assert_eq!(count(&app, "select count(*) from decisions").await, 0);
 }
 
 #[tokio::test]
@@ -97,7 +115,7 @@ async fn whoever_recorded_the_practical_cannot_release_it() {
         .expect("ghi thực hành");
     let (_, preview) = app.get(&room.coordinator, &room.path("/release")).await;
     assert_eq!(preview["held"][0]["reasons"][0]["kind"], "recorded_by_you");
-    let body = json!({ "expectedReady": 1 });
+    let body = release_of(&[&who]);
     assert_eq!(app.post(&room.coordinator, &room.path("/release"), Some(body)).await.0, StatusCode::CONFLICT);
 }
 
@@ -112,8 +130,8 @@ async fn written_score_is_hidden_from_the_learner_until_release() {
     let attempt = submitted["attemptId"].as_str().expect("lượt thi");
 
     let (_, queue) = app.get(&room.instructor, &room.path("/grading")).await;
-    assert_eq!(queue[0]["attemptId"], attempt);
-    assert!(queue[0].get("fullName").is_none());
+    assert_eq!(queue["items"][0]["attemptId"], attempt);
+    assert!(queue["items"][0].get("fullName").is_none());
     let grading = format!("/api/attempts/{attempt}/grading");
     assert_eq!(app.get(&who.user, &grading).await.0, StatusCode::NOT_FOUND);
     let (_, essays) = app.get(&room.instructor, &grading).await;
@@ -132,7 +150,7 @@ async fn written_score_is_hidden_from_the_learner_until_release() {
     assert_eq!(app.get(&who.user, &mine).await.1["exams"][0]["last"]["score"], Value::Null);
     assert_eq!(app.get(&who.user, &history).await.1[0]["detail"], json!({}));
     assert_eq!(app.get(&room.instructor, &history).await.1[0]["detail"]["score"], 9);
-    let release = json!({ "expectedReady": 1 });
+    let release = release_of(&[&who]);
     assert_eq!(app.post(&room.coordinator, &room.path("/release"), Some(release)).await.0, StatusCode::OK);
     assert_eq!(app.get(&who.user, &mine).await.1["exams"][0]["last"]["score"], 9);
 }

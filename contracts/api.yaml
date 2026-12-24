@@ -864,6 +864,129 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /catalog/courses:
+    get:
+      operationId: listCatalog
+      summary: Khóa đang mở trên danh mục, cho khách
+      security: []
+      description: popular xếp theo số người đã ghi danh. soonest xếp theo ngày khai giảng gần nhất, khóa chưa có lịch ở cuối.
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: field, in: query, schema: { $ref: "#/components/schemas/CourseField" } }, { name: level, in: query, schema: { $ref: "#/components/schemas/CourseLevel" } }, { name: mode, in: query, schema: { enum: [scheduled, self_paced] } }, { name: sort, in: query, schema: { enum: [popular, soonest, newest, price], default: popular } }]
+      responses:
+        "200": { description: Một trang, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/CourseCard" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /catalog/fields:
+    get:
+      operationId: listCatalogFields
+      summary: Số khóa theo lĩnh vực
+      security: []
+      responses:
+        "200": { description: "Đủ bảy lĩnh vực, kể cả lĩnh vực chưa có khóa", content: { application/json: { schema: { type: array, items: { type: object, required: [field, count], properties: { field: { $ref: "#/components/schemas/CourseField" }, count: { type: integer } } } } } } }
+        "429": { $ref: "#/components/responses/Problem" }
+  /catalog/courses/{slug}:
+    get:
+      operationId: getCatalogCourse
+      summary: Trang giới thiệu một khóa
+      security: []
+      description: Đề cương lấy từ phiên bản đã xuất bản mới nhất. Khóa chưa lên danh mục trả 404.
+      parameters: [{ $ref: "#/components/parameters/slug" }]
+      responses:
+        "200": { description: Khóa, content: { application/json: { schema: { $ref: "#/components/schemas/CourseDetail" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /catalog/classes:
+    get:
+      operationId: listCatalogClasses
+      summary: Lịch khai giảng sắp tới của các khóa trên danh mục, gần nhất trước
+      security: []
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: field, in: query, schema: { $ref: "#/components/schemas/CourseField" } }, { name: month, in: query, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }]
+      responses:
+        "200": { description: Một trang, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/CatalogClass" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /catalog/registrations:
+    post:
+      operationId: createRegistration
+      summary: Đăng ký giữ chỗ hoặc xin báo giá, không cần tài khoản
+      security: []
+      description: Gửi thư xác nhận cho người đăng ký. Lớp đã đủ chỗ hoặc đã khai giảng trả 409 `class_full` hoặc `conflict`. Quá 5 lần trong 15 phút từ một địa chỉ trả 429.
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrationInput" } } } }
+      responses:
+        "201": { description: Đã nhận. Mã để người đăng ký nhắc lại khi liên hệ, content: { application/json: { schema: { type: object, required: [reference], properties: { reference: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /registrations:
+    get:
+      operationId: listRegistrations
+      summary: Đăng ký cần xử lý. Điều phối viên, tài chính, quản trị
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { $ref: "#/components/schemas/RegistrationStatus" } }, { name: kind, in: query, schema: { enum: [individual, company] } }]
+      responses:
+        "200": { description: "Một trang, mới nhất trước", content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/Registration" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /registrations/{registrationId}:
+    put:
+      operationId: updateRegistration
+      summary: Ghi tình trạng liên hệ. Ghi nhật ký
+      description: version khác bản hiện tại, hoặc đã ghi danh, trả 409.
+      parameters: [{ $ref: "#/components/parameters/registrationId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [version, status, staffNote], properties: { version: { type: integer }, status: { enum: [new, contacted, declined] }, staffNote: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Đăng ký, content: { application/json: { schema: { $ref: "#/components/schemas/Registration" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /registrations/{registrationId}/enroll:
+    post:
+      operationId: enrollRegistration
+      summary: Ghi danh người đăng ký vào lớp. Tạo tài khoản và gửi thư nếu chưa có. Cá nhân, không dùng cho doanh nghiệp
+      description: Lớp phải thuộc đúng khóa đã đăng ký. Đủ chỗ trả 409 `class_full`.
+      parameters: [{ $ref: "#/components/parameters/registrationId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [version, classId], properties: { version: { type: integer }, classId: { type: string, format: uuid } } } } } }
+      responses:
+        "200": { description: Đăng ký, content: { application/json: { schema: { $ref: "#/components/schemas/Registration" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/courses:
+    get:
+      operationId: listCourses
+      summary: Mọi khóa, kể cả chưa lên danh mục. Quản trị và chủ khóa học (chỉ khóa của mình)
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: field, in: query, schema: { $ref: "#/components/schemas/CourseField" } }, { name: listed, in: query, schema: { type: boolean } }]
+      responses:
+        "200": { description: Một trang, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/CourseAdmin" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/courses/{courseId}/listing:
+    get:
+      operationId: getListing
+      summary: Thông tin danh mục để sửa
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      responses:
+        "200": { description: Thông tin, content: { application/json: { schema: { $ref: "#/components/schemas/Listing" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveListing
+      summary: Sửa thông tin danh mục, đưa lên hoặc gỡ xuống. Ghi nhật ký
+      description: Đưa lên mà thiếu thông tin trả 422 theo từng trường. version khác bản hiện tại trả 409. Trùng slug trả 422.
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ListingInput" } } } }
+      responses:
+        "200": { description: Đã lưu, content: { application/json: { schema: { $ref: "#/components/schemas/Listing" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: __Host-lms }
@@ -876,6 +999,10 @@ components:
     classId: { name: classId, in: path, required: true, schema: { type: string, format: uuid } }
     enrollmentId: { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
     publicCode: { name: publicCode, in: path, required: true, schema: { type: string, minLength: 20, maxLength: 64 } }
+    slug: { name: slug, in: path, required: true, schema: { type: string, maxLength: 120 } }
+    registrationId: { name: registrationId, in: path, required: true, schema: { type: string, format: uuid } }
+    courseId: { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+    idempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
   responses:
     Problem:
       description: Lỗi
@@ -1003,10 +1130,11 @@ components:
         total: { type: integer }
     Overview:
       type: object
-      required: [users, disabledUsers, runningClasses, upcomingClasses, waitingGrading, readyToRelease, validCertificates, failedJobs]
+      required: [users, disabledUsers, newRegistrations, runningClasses, upcomingClasses, waitingGrading, readyToRelease, validCertificates, failedJobs]
       properties:
         users: { type: integer, description: Tài khoản đang hoạt động }
         disabledUsers: { type: integer }
+        newRegistrations: { type: integer, description: Đăng ký chưa ai liên hệ }
         runningClasses: { type: integer }
         upcomingClasses: { type: integer }
         waitingGrading: { type: array, maxItems: 5, description: Lớp có bài chờ chấm lâu nhất, items: { $ref: "#/components/schemas/ClassTask" } }
@@ -1236,3 +1364,146 @@ components:
                   attemptsLeft: { type: integer }
                   openAttemptId: { type: [string, "null"], format: uuid }
                   last: { oneOf: [{ $ref: "#/components/schemas/Result" }, { type: "null" }] }
+    CourseField: { enum: [quality, environment, safety, energy, infosec, food, automotive] }
+    CourseLevel: { enum: [foundation, practitioner, lead] }
+    RegistrationStatus: { enum: [new, contacted, enrolled, declined] }
+    CourseCard:
+      type: object
+      required: [slug, code, title, summary, field, level, hours, lessons, modes, learners, priceVnd, next]
+      properties:
+        slug: { type: string }
+        code: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        field: { $ref: "#/components/schemas/CourseField" }
+        level: { $ref: "#/components/schemas/CourseLevel" }
+        hours: { type: integer }
+        lessons: { type: integer }
+        modes: { type: array, items: { enum: [scheduled, self_paced] }, description: Hình thức đang có lớp mở }
+        learners: { type: integer, description: Số người đã ghi danh vào mọi lớp của khóa }
+        priceVnd: { type: [integer, "null"], description: null là liên hệ báo giá }
+        next: { oneOf: [{ $ref: "#/components/schemas/CatalogClass" }, { type: "null" }], description: Lớp theo lịch gần nhất còn nhận người }
+    CatalogClass:
+      type: object
+      required: [classId, courseSlug, courseTitle, field, kind, startsOn, endsOn, venue, seats]
+      properties:
+        classId: { type: string, format: uuid }
+        courseSlug: { type: string }
+        courseTitle: { type: string }
+        field: { $ref: "#/components/schemas/CourseField" }
+        kind: { enum: [scheduled, self_paced] }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        venue: { type: [string, "null"], description: Nơi của buổi đầu. null là trực tuyến }
+        seats: { enum: [open, few, full], description: few khi còn từ 5 chỗ trở xuống. Không trả số chính xác cho khách }
+    CourseDetail:
+      allOf:
+        - { $ref: "#/components/schemas/CourseCard" }
+        - type: object
+          required: [outcomes, audience, prerequisites, chapters, requirements, exam, validityMonths, instructors, classes, related]
+          properties:
+            outcomes: { type: array, items: { type: string } }
+            audience: { type: array, items: { type: string } }
+            prerequisites: { type: array, items: { type: string } }
+            chapters:
+              type: array
+              items:
+                type: object
+                required: [title, lessons]
+                properties:
+                  title: { type: string }
+                  lessons: { type: array, items: { type: object, required: [title, minutes, required], properties: { title: { type: string }, minutes: { type: [integer, "null"] }, required: { type: boolean } } } }
+            requirements: { type: array, description: Điều kiện để được cấp chứng chỉ, items: { type: object, required: [label, kind], properties: { label: { type: string }, kind: { enum: [lessons, attendance, practical, exam, manual] } } } }
+            exam: { oneOf: [{ type: object, required: [durationMinutes, passPercent, maxAttempts], properties: { durationMinutes: { type: integer }, passPercent: { type: integer }, maxAttempts: { type: integer } } }, { type: "null" }] }
+            validityMonths: { type: [integer, "null"] }
+            instructors: { type: array, items: { type: object, required: [fullName, headline, bio], properties: { fullName: { type: string }, headline: { type: string }, bio: { type: string } } } }
+            classes: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/CatalogClass" } }
+            related: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/CourseCard" } }
+    RegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [courseSlug, fullName, email, phone, consent]
+      properties:
+        courseSlug: { type: string, maxLength: 120 }
+        classId: { type: [string, "null"], format: uuid, description: null là chưa chọn được lịch }
+        fullName: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, maxLength: 254 }
+        phone: { type: string, minLength: 8, maxLength: 20 }
+        company: { type: [string, "null"], maxLength: 300 }
+        seats: { type: integer, minimum: 1, maximum: 5000, default: 1 }
+        note: { type: string, maxLength: 2000 }
+        consent: { const: true, description: Đồng ý cho liên hệ theo thông tin đã nhập }
+        website: { type: string, maxLength: 200, description: Bẫy máy gửi rác. Có giá trị thì vẫn trả 201 nhưng không ghi }
+    Registration:
+      type: object
+      required: [id, reference, version, courseId, courseTitle, classId, classCode, fullName, email, phone, company, seats, note, status, staffNote, handledBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string }
+        version: { type: integer }
+        courseId: { type: string, format: uuid }
+        courseTitle: { type: string }
+        classId: { type: [string, "null"], format: uuid }
+        classCode: { type: [string, "null"] }
+        fullName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        company: { type: [string, "null"] }
+        seats: { type: integer }
+        note: { type: string }
+        status: { $ref: "#/components/schemas/RegistrationStatus" }
+        staffNote: { type: string }
+        handledBy: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    CourseAdmin:
+      type: object
+      required: [id, code, title, slug, field, level, listed, publishedVersion, runningClasses, learners]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        title: { type: string }
+        slug: { type: [string, "null"] }
+        field: { oneOf: [{ $ref: "#/components/schemas/CourseField" }, { type: "null" }] }
+        level: { oneOf: [{ $ref: "#/components/schemas/CourseLevel" }, { type: "null" }] }
+        listed: { type: boolean }
+        publishedVersion: { type: [integer, "null"] }
+        runningClasses: { type: integer }
+        learners: { type: integer }
+    ListingInput:
+      type: object
+      additionalProperties: false
+      required: [version, listed, title, slug, field, level, summary, outcomes, audience, prerequisites, hours, priceVnd, validityMonths]
+      properties:
+        version: { type: integer }
+        listed: { type: boolean }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        slug: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 120 }
+        field: { $ref: "#/components/schemas/CourseField" }
+        level: { $ref: "#/components/schemas/CourseLevel" }
+        summary: { type: string, maxLength: 400 }
+        outcomes: { type: array, maxItems: 12, items: { type: string, minLength: 1, maxLength: 200 } }
+        audience: { type: array, maxItems: 8, items: { type: string, minLength: 1, maxLength: 200 } }
+        prerequisites: { type: array, maxItems: 8, items: { type: string, minLength: 1, maxLength: 200 } }
+        hours: { type: [integer, "null"], minimum: 1, maximum: 1000 }
+        priceVnd: { type: [integer, "null"], minimum: 0 }
+        validityMonths: { type: [integer, "null"], minimum: 1, maximum: 120 }
+    Listing:
+      type: object
+      description: Như ListingInput kèm id và mã khóa. Khóa chưa điền có slug, field, level null
+      required: [id, code, version, listed, title, slug, field, level, summary, outcomes, audience, prerequisites, hours, priceVnd, validityMonths]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        version: { type: integer }
+        listed: { type: boolean }
+        title: { type: string }
+        slug: { type: [string, "null"] }
+        field: { oneOf: [{ $ref: "#/components/schemas/CourseField" }, { type: "null" }] }
+        level: { oneOf: [{ $ref: "#/components/schemas/CourseLevel" }, { type: "null" }] }
+        summary: { type: string }
+        outcomes: { type: array, items: { type: string } }
+        audience: { type: array, items: { type: string } }
+        prerequisites: { type: array, items: { type: string } }
+        hours: { type: [integer, "null"] }
+        priceVnd: { type: [integer, "null"] }
+        validityMonths: { type: [integer, "null"] }

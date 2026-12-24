@@ -4,28 +4,33 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{
-    StoreError, audit, evidence,
+    Paging, StoreError, audit, evidence,
     grading::Outcome,
     staff::{self, Role},
 };
 
-/// Tối đa 100 bài chờ chấm, nộp sớm nhất trước.
-pub async fn queue(pool: &PgPool, actor: Uuid, class_id: Uuid) -> Result<Vec<Value>, StoreError> {
+/// Bài chờ chấm, nộp sớm nhất trước.
+pub async fn queue(pool: &PgPool, actor: Uuid, class_id: Uuid, page: Paging) -> Result<Value, StoreError> {
     staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Instructor).await?;
-    Ok(sqlx::query_scalar(concat!(
-        "select jsonb_build_object('attemptId', a.id, 'examTitle', x.title, 'submittedAt', ",
-        utc!("a.submitted_at"),
-        ")
-         from attempts a
-         join enrollments e on e.id = a.enrollment_id
-         join exams x on x.id = a.exam_id
-         where e.class_id = $2 and e.user_id <> $1 and a.status = 'submitted' and ",
-        is_staff!("e.class_id", "and s.role = 'instructor'"),
-        " order by a.submitted_at, a.id limit 100"
+    Ok(sqlx::query_scalar(listing!(
+        concat!(
+            "select a.id, a.submitted_at, x.title
+             from attempts a
+             join enrollments e on e.id = a.enrollment_id
+             join exams x on x.id = a.exam_id
+             where e.class_id = $2 and e.user_id <> $1 and a.status = 'submitted' and ",
+            is_staff!("e.class_id", "and s.role = 'instructor'")
+        ),
+        "submitted_at, id",
+        concat!("jsonb_build_object('attemptId', f.id, 'examTitle', f.title, 'submittedAt', ", utc!("f.submitted_at"), ")"),
+        "$3",
+        "$4"
     ))
     .bind(actor)
     .bind(class_id)
-    .fetch_all(pool)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
     .await?)
 }
 

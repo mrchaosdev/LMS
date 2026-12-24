@@ -5,9 +5,9 @@ mod attempt;
 mod auth;
 mod background;
 mod class;
+mod console;
 mod content;
 mod crypto;
-mod cursor;
 mod evidence;
 mod exam;
 mod ids;
@@ -18,6 +18,7 @@ mod marking;
 mod me;
 mod mfa;
 mod origin;
+mod paging;
 mod password;
 mod problem;
 mod release;
@@ -75,6 +76,12 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/admin/users/{user_id}/roles", put(admin::set_roles))
         .route("/admin/users/{user_id}/mfa-reset", post(admin::reset_mfa))
+        .route("/admin/users/{user_id}/status", put(admin::set_status))
+        .route("/admin/users/{user_id}/enrollments", get(admin::user_enrollments))
+        .route("/admin/overview", get(console::overview))
+        .route("/admin/certificates", get(console::certificates))
+        .route("/admin/jobs", get(console::failed_jobs))
+        .route("/admin/jobs/{job_id}/retry", post(console::retry_job))
         .route("/admin/audit", get(admin::list_audit))
         .route("/exams/{exam_id}/attempts", post(attempt::start))
         .route("/attempts/{attempt_id}", get(attempt::get))

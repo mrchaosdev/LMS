@@ -57,7 +57,7 @@ async function seed(base, origin) {
   const r = await fetch(`${base}/api/scorm/packages`, { method: "POST", body, headers: { Origin: origin, "Content-Type": "application/zip", Cookie: "__Host-lms=e2e-owner" } });
   if (!r.ok) throw new Error(`nhập gói mẫu: ${r.status}`);
   const { id } = await r.json();
-  for (const f of ["class.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql("-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`);
+  for (const f of ["class.sql", "catalog.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql("-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`);
 }
 function stop() {
   for (const c of children) c.kill();

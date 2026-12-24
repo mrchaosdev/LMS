@@ -23,7 +23,7 @@ async fn outsiders_get_404_on_every_class_path() {
         assert_eq!(app.put(user, &attendance, entries.clone()).await.0, StatusCode::NOT_FOUND);
         let learners = json!({ "learners": [{ "email": "x@example.test", "fullName": "X" }] });
         assert_eq!(app.post(user, &room.path("/enrollments"), Some(learners)).await.0, StatusCode::NOT_FOUND);
-        let release = json!({ "expectedReady": 1 });
+        let release = release_of(&[&who]);
         assert_eq!(app.post(user, &room.path("/release"), Some(release)).await.0, StatusCode::NOT_FOUND);
         let record = json!({ "criterionId": room.practical, "status": "met" });
         assert_eq!(app.post(user, &format!("{enrollment}/evidence"), Some(record)).await.0, StatusCode::NOT_FOUND);

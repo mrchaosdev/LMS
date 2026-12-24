@@ -7,6 +7,8 @@ mod admin;
 mod class;
 #[path = "access/ownership.rs"]
 mod ownership;
+#[path = "access/superadmin.rs"]
+mod superadmin;
 
 use argon2::{Argon2, password_hash::PasswordHasher};
 use axum::http::{Method, StatusCode, header};

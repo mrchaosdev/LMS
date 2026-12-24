@@ -37,7 +37,7 @@ pub async fn exists(pool: &PgPool, code: &str) -> Result<bool, StoreError> {
         .await?)
 }
 
-/// Chỉ điều phối viên của lớp đã cấp. Đã thu hồi hoặc đã thay thế thì `Conflict`.
+/// Điều phối viên của lớp đã cấp hoặc quản trị. Đã thu hồi hoặc đã thay thế thì `Conflict`.
 pub async fn withdraw(pool: &PgPool, actor: Uuid, code: &str, reason: &str) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
     let (id, valid): (Uuid, bool) = sqlx::query_as(concat!(

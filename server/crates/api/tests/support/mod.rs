@@ -142,6 +142,15 @@ impl TestApp {
         TestClass { course_id, version_id, class_id }
     }
 
+    pub async fn enroll_in(&self, class_id: Uuid, user_id: Uuid) -> Uuid {
+        sqlx::query_scalar("insert into enrollments (class_id, user_id) values ($1, $2) returning id")
+            .bind(class_id)
+            .bind(user_id)
+            .fetch_one(&self.pool)
+            .await
+            .expect("ghi danh")
+    }
+
     pub async fn enroll(&self, class: &TestClass, user: &TestUser) -> Uuid {
         sqlx::query_scalar("insert into enrollments (class_id, user_id) values ($1, $2) returning id")
             .bind(class.class_id)

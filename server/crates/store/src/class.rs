@@ -4,7 +4,7 @@ use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::{StoreError, audit, staff};
+use crate::{Paging, StoreError, audit, staff};
 
 /// `ClassSummary` của lớp `cl` cho người gọi `$1`.
 macro_rules! summary {
@@ -14,9 +14,12 @@ macro_rules! summary {
                'accessDays', cl.access_days, 'startsOn', cl.starts_on, 'endsOn', cl.ends_on, 'capacity', cl.capacity,
                'courseTitle', (select co.title from course_versions cv join courses co on co.id = cv.course_id
                                where cv.id = cl.version_id),
-               'myRoles', (select coalesce(jsonb_agg(s.role order by s.role), '[]'::jsonb) from class_staff s
-                           join memberships m on m.user_id = s.user_id and m.role = s.role and m.organization_id is null
-                           where s.class_id = cl.id and s.user_id = $1),
+               'myRoles', case when ",
+            is_admin!(),
+            " then '[\"instructor\", \"coordinator\"]'::jsonb
+                 else (select coalesce(jsonb_agg(s.role order by s.role), '[]'::jsonb) from class_staff s
+                       join memberships m on m.user_id = s.user_id and m.role = s.role and m.organization_id is null
+                       where s.class_id = cl.id and s.user_id = $1) end,
                'counts', (select jsonb_build_object('enrolled', count(*),
                             'released', count(*) filter (where x.released),
                             'ready', count(*) filter (where not x.released and not x.open),
@@ -28,33 +31,62 @@ macro_rules! summary {
     };
 }
 
-/// Tối đa 100 phiên bản đã xuất bản, mới nhất trước. Chỉ điều phối viên.
-pub async fn published_versions(pool: &PgPool, actor: Uuid) -> Result<Vec<Value>, StoreError> {
+/// Phiên bản đã xuất bản, mới nhất trước. Điều phối viên hoặc quản trị.
+pub async fn published_versions(pool: &PgPool, actor: Uuid, term: &str, page: Paging) -> Result<Value, StoreError> {
     staff::require_coordinator(&mut *pool.acquire().await?, actor).await?;
-    Ok(sqlx::query_scalar(
-        "select jsonb_build_object('id', v.id, 'courseCode', c.code, 'courseTitle', c.title, 'number', v.number)
-         from course_versions v join courses c on c.id = v.course_id
-         where v.status = 'published'
-         order by v.published_at desc, v.id desc limit 100",
-    )
-    .fetch_all(pool)
+    Ok(sqlx::query_scalar(listing!(
+        concat!(
+            "select v.id, v.published_at, c.code, c.title, v.number
+             from course_versions v join courses c on c.id = v.course_id
+             where v.status = 'published' and ",
+            contains_text!("c.code || ' ' || c.title", "$1")
+        ),
+        "published_at desc, id desc",
+        "jsonb_build_object('id', f.id, 'courseCode', f.code, 'courseTitle', f.title, 'number', f.number)",
+        "$2",
+        "$3"
+    ))
+    .bind(term)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
     .await?)
 }
 
-/// Lớp người gọi phụ trách, bắt đầu gần nhất trước. `after` là id dòng cuối của trang trước.
-pub async fn list(pool: &PgPool, actor: Uuid, after: Option<Uuid>, limit: i64) -> Result<Vec<Value>, StoreError> {
-    Ok(sqlx::query_scalar(concat!(
-        "select ",
-        summary!(),
-        " from classes cl where ",
-        is_staff!("cl.id", ""),
-        " and ($2::uuid is null or (cl.starts_on, cl.id) < (select p.starts_on, p.id from classes p where p.id = $2))
-          order by cl.starts_on desc, cl.id desc limit $3"
+/// `status`: `upcoming`, `running`, `ended`; `kind` theo hợp đồng.
+pub struct Filter<'a> {
+    pub term: &'a str,
+    pub status: Option<&'a str>,
+    pub kind: Option<&'a str>,
+}
+
+/// Lớp người gọi phụ trách (quản trị: mọi lớp), bắt đầu gần nhất trước.
+pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging) -> Result<Value, StoreError> {
+    Ok(sqlx::query_scalar(listing!(
+        concat!(
+            "select cl.id, cl.starts_on from classes cl where ",
+            is_staff!("cl.id", ""),
+            " and ",
+            contains_text!("cl.code || ' ' || cl.title", "$2"),
+            " and ($3::text is null or cl.kind::text = $3)
+              and ($4::text is null or $4 = case when cl.starts_on > ",
+            today!(),
+            " then 'upcoming' when cl.ends_on < ",
+            today!(),
+            " then 'ended' else 'running' end)"
+        ),
+        "starts_on desc, id desc",
+        concat!("(select ", summary!(), " from classes cl where cl.id = f.id)"),
+        "$5",
+        "$6"
     ))
     .bind(actor)
-    .bind(after)
-    .bind(limit)
-    .fetch_all(pool)
+    .bind(filter.term)
+    .bind(filter.kind)
+    .bind(filter.status)
+    .bind(page.limit)
+    .bind(page.offset)
+    .fetch_one(pool)
     .await?)
 }
 
@@ -110,7 +142,7 @@ pub struct NewClass {
     pub sessions: Vec<NewSession>,
 }
 
-/// Mở lớp; người tạo thành điều phối viên của lớp. Mã lớp đã dùng trả `Conflict`.
+/// Mở lớp; điều phối viên tạo thì thành điều phối viên của lớp. Mã lớp đã dùng trả `Conflict`.
 pub async fn create(pool: &PgPool, actor: Uuid, class: &NewClass) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
     staff::require_coordinator(&mut tx, actor).await?;
@@ -157,6 +189,8 @@ pub async fn create(pool: &PgPool, actor: Uuid, class: &NewClass) -> Result<Valu
     sqlx::query(
         "insert into class_staff (class_id, user_id, role)
          select $1::uuid, $2::uuid, 'coordinator'::role_kind
+         where exists (select 1 from memberships
+                       where user_id = $2 and role = 'coordinator' and organization_id is null)
          union all select $1::uuid, i, 'instructor'::role_kind from unnest($3::uuid[]) i",
     )
     .bind(id)
