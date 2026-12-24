@@ -1,31 +1,14 @@
 {
-  "phase": "GD3",
-  "step": "retest",
-  "done": [
-    "3.1",
-    "3.2",
-    "3.4",
-    "3.7",
-    "3.3",
-    "3.8",
-    "3.5",
-    "3.6"
-  ],
-  "results": {
-    "3-version": "ĐẠT",
-    "3-author": "ĐẠT",
-    "3-export": "ĐẠT",
-    "3-schema": "ĐẠT",
-    "3-api": "HỎNG",
-    "3-domain": "ĐẠT",
-    "3-learn": "ĐẠT",
-    "3-web": "HỎNG"
-  },
+  "phase": "GD5",
+  "step": "contract",
+  "done": [],
+  "results": {},
   "retested": [],
   "finished": [
     "GD0",
     "GD1",
-    "GD2"
+    "GD2",
+    "GD3"
   ],
   "history": [
     {

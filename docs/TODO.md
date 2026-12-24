@@ -34,7 +34,7 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 3.8 | Màn hình của 3.7, duyệt, so hai bản | web-ui | 3.3 | xong | Đã bấm cả luồng trên API thật. Sửa khi nhận: lưu đề không nuốt phần sửa giữa chừng, giữ tiêu điểm bàn phím |
 | 3.5 | Ghép và kịch bản kiểm thử | main | gói trước | xong | |
 | 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | xong | Xem docs/SECURITY-REVIEW.md |
-| 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | chờ | |
+| 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | đang làm | |
 | 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | chờ | |
 | 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | chờ | |
 | 5.4 | Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi | api-rust | gói trước | chờ | |
@@ -94,6 +94,7 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 | GĐ0 | 5/5 ĐẠT, 1 lần sửa | Tải 1.000 người: 33.001 yêu cầu, 0 lỗi, 0 đáp án mất, p95 4,64 ms. Đo trên máy phát triển |
 | GĐ1 | 7/7 ĐẠT, 3 lần sửa | Lớp 24 người, danh mục, trợ năng, bài học |
 | GĐ2 | 7/7 ĐẠT, 1 lần sửa | 71 test máy chủ, nhập Excel 200 người, chạy lại 18 test web |
+| GĐ3 | 8/8 ĐẠT, 1 lần sửa | 87 test máy chủ, soạn và duyệt, học bài tự soạn, xuất gói SCORM nhập lại, chạy lại 20 test web |
 
 ## Quyết định tự đưa ra
 - `git init` nhánh main, vì yêu cầu commit mà thư mục chưa là repo.
