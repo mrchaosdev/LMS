@@ -96,4 +96,6 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Lộ trình trọn bộ theo yêu cầu người dùng: `docs/LO-TRINH.md`. Lớp tự học và chấm tự luận được đưa vào hợp đồng GĐ1.
 - Test GĐ0 lượt 1: 4/5 đạt. `0-scorm-resume` hỏng vì `psql` trên Windows đọc tệp theo WIN1252, chưa chạy tới phần SCORM. Sửa ở môi trường test, không đổi tiêu chí.
 - Trang chủ đổi từ xem sang chơi được: bảy trạm, mỗi trạm chọn đâu là bằng chứng. Lịch lọc được, giá mũ bấm được, menu điện thoại làm lại.
-- Phải sửa ở hợp đồng GĐ2: `releaseResults` nhận danh sách mã ghi danh thay cho số lượng `expectedReady`, vì đổi người mà cùng số vẫn lọt; khai 409 `enrollment_expired` cho API SCORM; cách ghi hoàn thành bài học không phải SCORM (GĐ3).
+- 00:30 ngày 25/12: mở lại hợp đồng GĐ1 giữa bước code theo yêu cầu người dùng. Mọi danh sách phân trang có tổng số, tìm không dấu, lọc. `admin` là super admin: xem và làm được ở mọi lớp, thêm tổng quan, khóa tài khoản, tra chứng chỉ, việc nền hỏng. Công bố nhận đúng danh sách người thay cho số lượng. SCORM khai 409.
+- Còn nợ: cách ghi hoàn thành bài học không phải SCORM (GĐ3).
+- Migration GĐ2 đổi số thành 0004.

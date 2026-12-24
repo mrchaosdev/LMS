@@ -3,8 +3,12 @@ info:
   title: LMS API
   version: 0.1.0
   description: |
-    Hợp đồng cho GĐ0. Phiên chính bổ sung ở bước `contract` của từng giai đoạn.
-    Quy ước chung: thời gian ISO 8601 UTC, tiền là số nguyên VND, danh sách phân trang bằng `cursor`.
+    Phiên chính bổ sung ở bước `contract` của từng giai đoạn.
+    Quy ước chung: thời gian ISO 8601 UTC, tiền là số nguyên VND, mọi danh sách có thể dài đều phân trang.
+    Phân trang: gửi `page` (từ 1) và `pageSize`; nhận `items`, `total`, `page`, `pageSize`. `total` tính sau khi lọc.
+    Trang vượt quá trang cuối trả `items` rỗng, vẫn đúng `total`. Thứ tự luôn có khóa phụ là id để không trùng, không sót.
+    Quản trị (`admin`) là vai cao nhất: xem và thao tác được trên mọi lớp như điều phối viên kiêm giảng viên, và mọi việc ghi đều vào nhật ký.
+    Quản trị vẫn không ghi, chấm, miễn hay công bố cho chính mình, không công bố kết quả thực hành do mình ghi, không sửa bằng chứng đã có.
     Không tìm thấy và không có quyền xem đều trả 404, để không lộ bản ghi tồn tại.
     Mọi lệnh ghi phải có `Origin` đúng bằng origin của ứng dụng, sai hoặc thiếu trả 403 `forbidden`.
 
@@ -130,6 +134,7 @@ paths:
                   launchUrl: { type: string, format: uri }
                   contentOrigin: { type: string, format: uri }
                   state: { oneOf: [{ $ref: "#/components/schemas/ScormState" }, { type: "null" }] }
+        "409": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
     put:
@@ -147,6 +152,7 @@ paths:
                 type: object
                 required: [accepted, sequence]
                 properties: { accepted: { type: boolean }, sequence: { type: integer } }
+        "409": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -259,7 +265,7 @@ paths:
     get:
       operationId: listUsers
       summary: Danh sách tài khoản. Chỉ quản trị
-      parameters: [{ $ref: "#/components/parameters/cursor" }, { name: q, in: query, schema: { type: string, maxLength: 100 } }]
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: role, in: query, schema: { enum: [learner, instructor, coordinator, course_owner, employer, finance, admin] } }, { name: status, in: query, schema: { enum: [active, disabled] } }]
       responses:
         "200":
           description: Một trang
@@ -267,10 +273,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor]
+                required: [items, total, page, pageSize]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
-                  nextCursor: { type: [string, "null"] }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
     post:
@@ -299,7 +307,7 @@ paths:
     put:
       operationId: setRoles
       summary: Thay toàn bộ vai trò. Xóa mọi phiên của người đó, ghi nhật ký
-      description: Không tự bỏ vai trò quản trị của mình (409).
+      description: Không tự bỏ vai trò quản trị của mình, và luôn còn ít nhất một quản trị đang hoạt động (409).
       parameters: [{ $ref: "#/components/parameters/userId" }]
       requestBody:
         required: true
@@ -327,11 +335,106 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /admin/users/{userId}/status:
+    put:
+      operationId: setUserStatus
+      summary: Khóa hoặc mở tài khoản. Khóa thì xóa mọi phiên, giữ nguyên hồ sơ học tập. Ghi nhật ký kèm lý do
+      description: Không tự khóa mình, và luôn còn ít nhất một quản trị đang hoạt động (409).
+      parameters: [{ $ref: "#/components/parameters/userId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [disabled, reason], properties: { disabled: { type: boolean }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } }
+      responses:
+        "200": { description: Đã đổi, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/users/{userId}/enrollments:
+    get:
+      operationId: listUserEnrollments
+      summary: Hồ sơ học tập của một người, để hỗ trợ. Chỉ quản trị
+      parameters: [{ $ref: "#/components/parameters/userId" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }]
+      responses:
+        "200":
+          description: Một trang, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminEnrollment" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/overview:
+    get:
+      operationId: getOverview
+      summary: Việc cần để ý trên toàn hệ thống. Chỉ quản trị
+      responses:
+        "200": { description: Mỗi số ứng đúng một danh sách mở được, content: { application/json: { schema: { $ref: "#/components/schemas/Overview" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/certificates:
+    get:
+      operationId: listCertificates
+      summary: Mọi chứng chỉ. `q` tìm theo mã, họ tên, email, mã lớp. Chỉ quản trị
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [valid, withdrawn, replaced] } }]
+      responses:
+        "200":
+          description: Một trang, mới cấp trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminCertificate" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/jobs:
+    get:
+      operationId: listFailedJobs
+      summary: Việc chạy nền đã hỏng quá số lần thử, phần lớn là thư. Chỉ quản trị
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }]
+      responses:
+        "200":
+          description: Một trang, hỏng gần nhất trước. Không có nội dung thư hay token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/FailedJob" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/jobs/{jobId}/retry:
+    post:
+      operationId: retryJob
+      summary: Chạy lại một việc đã hỏng. Việc chưa hỏng hoặc đã xong trả 409. Ghi nhật ký
+      parameters: [{ name: jobId, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        "204": { description: Đã xếp lại }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /admin/audit:
     get:
       operationId: listAudit
       summary: Nhật ký, mới nhất trước. Chỉ quản trị
-      parameters: [{ $ref: "#/components/parameters/cursor" }]
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: action, in: query, schema: { type: string, maxLength: 60 } }, { name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date }, description: Gồm cả ngày này theo giờ Việt Nam }]
       responses:
         "200":
           description: Một trang
@@ -339,34 +442,44 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor]
+                required: [items, total, page, pageSize]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
-                  nextCursor: { type: [string, "null"] }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /course-versions:
     get:
       operationId: listPublishedVersions
       summary: Phiên bản đã xuất bản để mở lớp. Chỉ điều phối viên
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }]
       responses:
         "200":
-          description: Tối đa 100, mới nhất trước
+          description: Một trang, mới nhất trước
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, courseCode, courseTitle, number]
-                  properties: { id: { type: string, format: uuid }, courseCode: { type: string }, courseTitle: { type: string }, number: { type: integer } }
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items:
+                      type: array
+                      items:
+                        type: object
+                        required: [id, courseCode, courseTitle, number]
+                        properties: { id: { type: string, format: uuid }, courseCode: { type: string }, courseTitle: { type: string }, number: { type: integer } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /classes:
     get:
       operationId: listClasses
-      summary: Lớp người gọi được phân làm giảng viên hoặc điều phối viên
-      parameters: [{ $ref: "#/components/parameters/cursor" }]
+      summary: Lớp người gọi được phân làm giảng viên hoặc điều phối viên. Quản trị thấy mọi lớp
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [upcoming, running, ended] } }, { name: kind, in: query, schema: { enum: [scheduled, self_paced] } }]
       responses:
         "200":
           description: Một trang, lớp gần nhất trước
@@ -374,14 +487,16 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor]
+                required: [items, total, page, pageSize]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/ClassSummary" } }
-                  nextCursor: { type: [string, "null"] }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
     post:
       operationId: createClass
-      summary: Mở lớp. Chỉ vai trò điều phối viên; người tạo thành điều phối viên của lớp
+      summary: Mở lớp. Vai trò điều phối viên hoặc quản trị; điều phối viên tạo thì thành điều phối viên của lớp
       description: Mã lớp đã dùng trả 409. Phiên bản chưa xuất bản trả 404. Giảng viên phải có vai trò `instructor`, nếu không trả 422 kèm `fields`.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClassInput" } } } }
       responses:
@@ -406,7 +521,9 @@ paths:
       summary: Bảng bằng chứng. Mỗi học viên một dòng, mỗi điều kiện một ô
       parameters:
         - { $ref: "#/components/parameters/classId" }
-        - { $ref: "#/components/parameters/cursor" }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/q" }
         - { name: state, in: query, schema: { enum: [ready, held, released] }, description: Bỏ trống là tất cả }
       responses:
         "200":
@@ -415,10 +532,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor]
+                required: [items, total, page, pageSize]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/LearnerRow" } }
-                  nextCursor: { type: [string, "null"] }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /classes/{classId}/enrollments:
@@ -566,11 +685,11 @@ paths:
       operationId: releaseResults
       summary: Công bố và cấp chứng chỉ cho những người đủ điều kiện
       description: |
-        Máy chủ tính lại điều kiện trong cùng transaction. `expectedReady` khác số người đủ điều kiện lúc đó thì trả 409 `conflict`
+        Máy chủ tính lại điều kiện trong cùng transaction. `enrollmentIds` phải đúng bằng tập người đủ điều kiện lúc đó, lệch một người cũng trả 409 `conflict`
         và không công bố ai. Người đã công bố không bị công bố lại.
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [expectedReady], properties: { expectedReady: { type: integer, minimum: 1 } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [enrollmentIds], properties: { enrollmentIds: { type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: { type: string, format: uuid } } } } } }
       responses:
         "200":
           description: Số người vừa công bố và số còn giữ lại
@@ -619,10 +738,22 @@ paths:
     get:
       operationId: listMyEnrollments
       summary: Lớp của học viên đang đăng nhập
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { name: state, in: query, schema: { enum: [active, finished] } }]
       responses:
         "200":
-          description: Tối đa 100, mới nhất trước
-          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/MyEnrollment" } } } }
+          description: Một trang, đang học trước, rồi mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items:
+                        type: array
+                        items: { $ref: "#/components/schemas/MyEnrollment" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
   /me/enrollments/{enrollmentId}:
     get:
@@ -659,18 +790,25 @@ paths:
     get:
       operationId: listGrading
       summary: Bài thi có câu tự luận chờ chấm. Chỉ giảng viên của lớp. Không có tên học viên
-      parameters: [{ $ref: "#/components/parameters/classId" }]
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/classId" }]
       responses:
         "200":
-          description: Tối đa 100, bài nộp sớm nhất trước
+          description: Một trang, bài nộp sớm nhất trước
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  required: [attemptId, examTitle, submittedAt]
-                  properties: { attemptId: { type: string, format: uuid }, examTitle: { type: string }, submittedAt: { type: string, format: date-time } }
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items:
+                      type: array
+                      items:
+                        type: object
+                        required: [attemptId, examTitle, submittedAt]
+                        properties: { attemptId: { type: string, format: uuid }, examTitle: { type: string }, submittedAt: { type: string, format: date-time } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /attempts/{attemptId}/grading:
@@ -731,7 +869,9 @@ components:
     session: { type: apiKey, in: cookie, name: __Host-lms }
   parameters:
     attemptId: { name: attemptId, in: path, required: true, schema: { type: string, format: uuid } }
-    cursor: { name: cursor, in: query, schema: { type: string, maxLength: 200 }, description: Lấy từ `nextCursor` của trang trước. Mỗi trang tối đa 100 dòng }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { enum: [20, 50, 100], default: 20 } }
+    q: { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Tìm không phân biệt hoa thường và dấu }
     userId: { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
     classId: { name: classId, in: path, required: true, schema: { type: string, format: uuid } }
     enrollmentId: { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -847,6 +987,60 @@ components:
         roles: { type: array, items: { $ref: "#/components/schemas/RoleGrant" } }
         mfaEnabled: { type: boolean }
         disabled: { type: boolean }
+    AdminEnrollment:
+      type: object
+      required: [enrollmentId, classId, classCode, classTitle, courseTitle, startsOn, released, certificateCode, done, total]
+      properties:
+        enrollmentId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        classCode: { type: string }
+        classTitle: { type: string }
+        courseTitle: { type: string }
+        startsOn: { type: string, format: date }
+        released: { type: boolean }
+        certificateCode: { type: [string, "null"] }
+        done: { type: integer }
+        total: { type: integer }
+    Overview:
+      type: object
+      required: [users, disabledUsers, runningClasses, upcomingClasses, waitingGrading, readyToRelease, validCertificates, failedJobs]
+      properties:
+        users: { type: integer, description: Tài khoản đang hoạt động }
+        disabledUsers: { type: integer }
+        runningClasses: { type: integer }
+        upcomingClasses: { type: integer }
+        waitingGrading: { type: array, maxItems: 5, description: Lớp có bài chờ chấm lâu nhất, items: { $ref: "#/components/schemas/ClassTask" } }
+        readyToRelease: { type: array, maxItems: 5, description: Lớp có nhiều người đủ điều kiện mà chưa công bố nhất, items: { $ref: "#/components/schemas/ClassTask" } }
+        validCertificates: { type: integer }
+        failedJobs: { type: integer }
+    ClassTask:
+      type: object
+      required: [classId, classCode, classTitle, count]
+      properties: { classId: { type: string, format: uuid }, classCode: { type: string }, classTitle: { type: string }, count: { type: integer } }
+    AdminCertificate:
+      type: object
+      required: [publicCode, status, statusReason, fullName, email, classId, classCode, courseTitle, issuedAt, expiresOn]
+      properties:
+        publicCode: { type: string }
+        status: { enum: [valid, withdrawn, replaced] }
+        statusReason: { type: [string, "null"] }
+        fullName: { type: string }
+        email: { type: string }
+        classId: { type: string, format: uuid }
+        classCode: { type: string }
+        courseTitle: { type: string }
+        issuedAt: { type: string, format: date-time }
+        expiresOn: { type: [string, "null"], format: date }
+    FailedJob:
+      type: object
+      required: [id, kind, tries, error, recipient, runAt]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string }
+        tries: { type: integer }
+        error: { type: [string, "null"] }
+        recipient: { type: [string, "null"], description: Email người nhận nếu là thư }
+        runAt: { type: string, format: date-time }
     AuditEntry:
       type: object
       required: [id, at, actorName, action, entity, entityId, detail]
@@ -876,7 +1070,7 @@ components:
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         capacity: { type: integer }
-        myRoles: { type: array, items: { enum: [instructor, coordinator] } }
+        myRoles: { type: array, items: { enum: [instructor, coordinator] }, description: Quản trị luôn có cả hai }
         counts: { $ref: "#/components/schemas/ClassCounts" }
     ClassDetail:
       allOf:
