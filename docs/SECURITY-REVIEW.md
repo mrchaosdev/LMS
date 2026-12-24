@@ -52,3 +52,26 @@ Rủi ro chấp nhận ở GĐ1:
 - Sau proxy phải bật `trust_proxy`, nếu không mọi khách dùng chung một hạn mức theo IP.
 - Chủ khóa và giảng viên chưa bắt buộc hai lớp.
 - Người chấm bài thi cũng có thể là người công bố, khi người đó là quản trị. Nhật ký ghi cả hai việc.
+
+## GĐ2, gói 2.5
+Rà bằng đọc mã. Test cách ly nằm ở `server/crates/api/tests/tenant.rs`, kết quả chạy xem `reports/GD2/`.
+
+| Mục | Kết quả | Chỗ kiểm |
+|---|---|---|
+| Doanh nghiệp chỉ thấy đơn, chỗ, báo cáo, tổ chức của mình | Đạt. Lọc trong SQL trên từng bản ghi, sai thì 404 | `server/crates/store/src/macros.rs:130` |
+| Đại diện không tạo, sửa đơn hay tự thêm đại diện | Đạt. Tài chính quản đơn, chỉ quản trị đặt đại diện | `server/crates/store/src/organization.rs:23` |
+| Hai người giành chỗ cuối | Đạt. Khóa đơn rồi chỗ, gán tất cả hoặc không ai | `server/crates/store/src/seat.rs:120` |
+| Gửi trùng | Đạt. `Idempotency-Key` kèm băm nội dung, khác nội dung trả 409 | `server/crates/store/src/idempotency.rs:16` |
+| Thư mời | Đạt. Token 32 byte ngẫu nhiên, database giữ băm, một lần, 14 ngày, thay người hay hủy đơn thì hết hiệu lực | `server/crates/store/src/invitation.rs:51` |
+| Nhận thư không đổi được mật khẩu tài khoản đã có | Đạt | `server/crates/store/src/invitation.rs:136` |
+| File Excel tải lên | Đạt. 5 MB, 5.000 dòng, giải nén tối đa 50 MB, không tạo cả vùng ô, panic chỉ thành lỗi file | `server/crates/api/src/import.rs:34` |
+| File Excel xuất ra không chạy công thức | Đạt. Mọi ô ghi dạng chuỗi | `server/crates/api/src/export.rs:12` |
+| Báo cáo cho doanh nghiệp không có kết quả chưa công bố | Đạt. Chỉ lấy từ `decisions` | `server/crates/store/src/order.rs:362` |
+| Đổi mật khẩu, đổi email đóng phiên khác và mã đặt lại | Đạt | `server/crates/store/src/profile.rs:17`, `server/crates/store/src/profile.rs:73` |
+| Rút, chuyển lớp | Đạt. Không tự làm cho mình, lượt thi đi theo người nên không được thêm lượt | `server/crates/store/src/transfer.rs:13` |
+
+Rủi ro chấp nhận ở GĐ2:
+- Thư mời giới hạn 600 lượt nhận mỗi 15 phút mỗi IP, vì cả công ty thường nhận cùng lúc qua một mạng.
+- Người đang giữ chỗ mời mà được ghi danh tay thì tạm tính hai lần trong sĩ số, tới khi nhận hoặc thu chỗ. Lệch về phía an toàn, không vượt sĩ số.
+- Người của doanh nghiệp chuyển lớp mà lớp mới bị hủy thì chỗ quay về lớp cũ, có thể vượt sĩ số nếu lớp cũ đã đầy.
+- Doanh nghiệp thấy đạt hay không đạt của từng người mình cử. Điều khoản với người học cần nói rõ, chờ pháp chế.

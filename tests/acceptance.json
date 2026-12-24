@@ -18,7 +18,10 @@
   "GD2": [
     {"id": "2-last-seat", "kind": "cargo", "name": "Hai người gán chỗ cuối, chỉ một người được", "run": "cargo test -p lms-api --test seats"},
     {"id": "2-tenant", "kind": "cargo", "name": "Doanh nghiệp A không thấy dữ liệu B", "run": "cargo test -p lms-api --test tenant"},
-    {"id": "2-import", "kind": "cmd", "name": "Nhập Excel 200 dòng, báo lỗi đúng dòng", "run": "npx playwright test tests/e2e/import.spec.ts"}
+    {"id": "2-import", "kind": "cmd", "name": "Nhập Excel 200 dòng, báo lỗi đúng dòng", "run": "npx playwright test tests/e2e/import.spec.ts"},
+    {"id": "2-api", "kind": "cargo", "name": "Mọi test của máy chủ: hủy lớp, rút, chuyển lớp, hồ sơ, xuất Excel và luồng cũ", "run": "cargo test -p lms-api --no-fail-fast"},
+    {"id": "2-schema", "kind": "cmd", "name": "Luật doanh nghiệp, chỗ, hủy lớp trong database", "run": "bash tests/db/run.sh"},
+    {"id": "2-web", "kind": "cmd", "name": "Chạy lại lớp học, danh mục, bài học, trợ năng", "run": "npx playwright test tests/e2e/class.spec.ts tests/e2e/catalog.spec.ts tests/e2e/scorm.spec.ts tests/e2e/a11y.spec.ts"}
   ],
   "GD3": [
     {"id": "3-version", "kind": "cargo", "name": "Lớp cũ không đổi khi xuất bản bản mới", "run": "cargo test -p lms-api --test versions"},

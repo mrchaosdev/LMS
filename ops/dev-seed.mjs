@@ -33,7 +33,7 @@ if (process.argv[2] === "reset") {
   // Nạp lại thì giữ mật khẩu cũ.
   const login = join(root, ".dev-login");
   const password = (existsSync(login) && /: (\S+-dev)$/m.exec(readFileSync(login, "utf8"))?.[1]) || randomBytes(9).toString("base64url") + "-dev";
-  const people = ["dieu-phoi", "giang-vien", "quan-tri", "hoc-vien-1", "hoc-vien-2"].map((p) => `${p}@example.test`);
+  const people = ["dieu-phoi", "giang-vien", "quan-tri", "hoc-vien-1", "hoc-vien-2", "tai-chinh"].map((p) => `${p}@example.test`).concat("nhan-su@thep.example.test", "nhan-su@thucpham.example.test");
   for (const email of people) {
     const token = randomBytes(32).toString("base64url");
     const hash = createHash("sha256").update(token).digest("hex");
