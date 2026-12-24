@@ -9,6 +9,7 @@ pub mod audit;
 pub mod catalog;
 pub mod certificate;
 pub mod class;
+pub mod class_admin;
 pub mod console;
 pub mod course;
 pub mod enrollment;
@@ -24,6 +25,7 @@ pub mod mfa;
 pub mod order;
 pub mod organization;
 pub mod password;
+pub mod profile;
 pub mod rate;
 pub mod registration;
 pub mod release;
@@ -31,6 +33,7 @@ pub mod scorm;
 pub mod seat;
 pub mod session;
 pub mod staff;
+pub mod transfer;
 
 pub use sqlx::PgPool;
 
@@ -63,6 +66,8 @@ pub enum StoreError {
     AlreadyReleased,
     #[error("đã hết hạn học")]
     EnrollmentExpired,
+    #[error("quá nhiều dòng để xuất")]
+    TooManyRows,
     #[error("không đủ chỗ trống")]
     NotEnoughSeats,
     #[error("đơn đã đóng")]

@@ -22,7 +22,7 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 2.1 | API đơn, chỗ, lời mời, báo cáo | main | GĐ1 | xong | Mã dự phòng hai lớp và quản lý phiên dời về sau, theo yêu cầu làm bảo mật cuối |
 | 2.2 | Cấp chỗ, Excel, thay người, báo cáo | api-rust | 2.1 | xong | |
 | 2.3 | Màn hình Đơn đào tạo | web-ui | 2.1 | xong | Đợt hợp đồng sau: tài chính xem mọi lớp trong listClasses |
-| 2.6 | Sửa và hủy lớp, rút, chuyển lớp, hồ sơ, xuất Excel (máy chủ) | api-rust | 2.2 | đang làm | |
+| 2.6 | Sửa và hủy lớp, rút, chuyển lớp, hồ sơ, xuất Excel (máy chủ) | api-rust | 2.2 | xong | |
 | 2.7 | Màn hình của 2.6 và doanh nghiệp | web-ui | 2.3 | đang làm | |
 | 2.4 | Ghép, đơn 200 chỗ, e2e | main | 2.2, 2.3 | chờ | |
 | 2.5 | Rà cách ly dữ liệu | main | 2.4 | chờ | |

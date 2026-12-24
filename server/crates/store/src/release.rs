@@ -68,6 +68,7 @@ pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: &[Uui
     staff::require(&mut tx, actor, class_id, Role::Coordinator).await?;
     // Khóa lớp rồi mọi ghi danh: chặn công bố song song, ghi danh và ghi bằng chứng tới khi xong.
     sqlx::query("select id from classes where id = $1 for no key update").bind(class_id).execute(&mut *tx).await?;
+    staff::require_running(&mut tx, class_id).await?;
     sqlx::query("select id from enrollments where class_id = $1 order by id for no key update")
         .bind(class_id)
         .execute(&mut *tx)

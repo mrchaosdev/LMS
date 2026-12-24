@@ -32,7 +32,7 @@ pub async fn overview(pool: &PgPool, actor: Uuid) -> Result<Value, StoreError> {
                      from attempts a
                      join enrollments e on e.id = a.enrollment_id
                      join classes cl on cl.id = e.class_id
-                     where a.status = 'submitted' and e.user_id <> $1 and e.withdrawn_at is null
+                     where a.status = 'submitted' and e.user_id <> $1 and e.withdrawn_at is null and cl.cancelled_at is null
                      group by cl.id order by oldest, cl.id limit 5) w),
            'readyToRelease', (select coalesce(jsonb_agg(jsonb_build_object('classId', r.id, 'classCode', r.code,
                  'classTitle', r.title, 'count', r.n) order by r.n desc, r.id), '[]'::jsonb)
@@ -53,16 +53,9 @@ pub async fn overview(pool: &PgPool, actor: Uuid) -> Result<Value, StoreError> {
     .await?)
 }
 
-/// Mọi chứng chỉ, mới cấp trước.
-pub async fn certificates(
-    pool: &PgPool,
-    actor: Uuid,
-    term: &str,
-    status: Option<&str>,
-    page: Paging,
-) -> Result<Value, StoreError> {
-    require_admin(&mut *pool.acquire().await?, actor).await?;
-    Ok(sqlx::query_scalar(listing!(
+/// Bộ lọc dùng chung: `$1` từ khóa, `$2` tình trạng.
+macro_rules! certificates_filtered {
+    () => {
         concat!(
             "select t.id, t.issued_at, t.public_code, t.status, t.status_reason, t.expires_on, t.holder_name as full_name, u.email,
                     cl.id as class_id, cl.code as class_code, co.title as course_title
@@ -74,7 +67,44 @@ pub async fn certificates(
              join courses co on co.id = v.course_id
              where ($2::text is null or t.status::text = $2) and ",
             contains_text!("concat_ws(' ', t.public_code, t.holder_name, u.email, cl.code)", "$1")
-        ),
+        )
+    };
+}
+
+/// Cột: mã, tình trạng, lý do, họ tên, email, lớp, khóa, ngày cấp, hết hạn.
+pub async fn export_certificates(
+    pool: &PgPool,
+    actor: Uuid,
+    term: &str,
+    status: Option<&str>,
+) -> Result<audit::Rows, StoreError> {
+    require_admin(&mut *pool.acquire().await?, actor).await?;
+    let rows = sqlx::query_scalar(concat!(
+        "select array[f.public_code, f.status::text, f.status_reason, f.full_name, f.email, f.class_code,
+                f.course_title, to_char(f.issued_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'), f.expires_on::text]
+         from (",
+        certificates_filtered!(),
+        ") f order by f.issued_at desc, f.id desc limit $3"
+    ))
+    .bind(term)
+    .bind(status)
+    .bind(audit::EXPORT_FETCH)
+    .fetch_all(pool)
+    .await?;
+    audit::exported(pool, actor, "certificates", rows).await
+}
+
+/// Mọi chứng chỉ, mới cấp trước.
+pub async fn certificates(
+    pool: &PgPool,
+    actor: Uuid,
+    term: &str,
+    status: Option<&str>,
+    page: Paging,
+) -> Result<Value, StoreError> {
+    require_admin(&mut *pool.acquire().await?, actor).await?;
+    Ok(sqlx::query_scalar(listing!(
+        certificates_filtered!(),
         "issued_at desc, id desc",
         concat!(
             "jsonb_build_object('publicCode', f.public_code, 'status', f.status, 'statusReason', f.status_reason,

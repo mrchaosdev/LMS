@@ -50,6 +50,7 @@ pub async fn save_attendance(
 ) -> Result<(), StoreError> {
     let mut tx = pool.begin().await?;
     staff::require(&mut tx, actor, class_id, Role::Instructor).await?;
+    staff::require_running(&mut tx, class_id).await?;
     require_session(&mut tx, class_id, session_id).await?;
     let locked: Vec<Uuid> = sqlx::query_scalar(
         "select id from enrollments where id = any($1) and class_id = $2 and user_id <> $3 and withdrawn_at is null
@@ -100,7 +101,7 @@ pub async fn save_attendance(
 }
 
 /// Tính lại chuyên cần; chỉ thêm dòng khi trạng thái đổi. Miễn và kết quả đã công bố giữ nguyên.
-async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid]) -> Result<(), StoreError> {
+pub(crate) async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid]) -> Result<(), StoreError> {
     sqlx::query(
         "insert into evidence (enrollment_id, criterion_id, status, detail)
          select e.id, c.id, n.status, jsonb_build_object('present', t.present, 'total', t.total)
@@ -116,7 +117,7 @@ async fn from_attendance(db: &mut PgConnection, enrollments: &[Uuid]) -> Result<
                         then 'met' else 'missing' end)::evidence_status as status) n
          left join lateral (select v.status from evidence v where v.enrollment_id = e.id and v.criterion_id = c.id
                             order by v.id desc limit 1) now on true
-         where e.id = any($1) and t.total > 0 and now.status is distinct from n.status
+         where e.id = any($1) and e.withdrawn_at is null and cl.cancelled_at is null and t.total > 0 and now.status is distinct from n.status
            and now.status is distinct from 'exempt'::evidence_status
            and not exists (select 1 from decisions d where d.enrollment_id = e.id)",
     )
@@ -142,7 +143,7 @@ pub(crate) async fn from_lessons(db: &mut PgConnection, enrollment_id: Uuid) -> 
            where l.version_id = cl.version_id and l.required) t
          left join lateral (select v.status, v.detail from evidence v
                             where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true
-         where e.id = $1 and (now.status is null or now.status in ('missing', 'failed'))
+         where e.id = $1 and e.withdrawn_at is null and cl.cancelled_at is null and (now.status is null or now.status in ('missing', 'failed'))
            and now.detail is distinct from jsonb_build_object('done', t.done, 'total', t.total)
            and not exists (select 1 from decisions d where d.enrollment_id = e.id)",
     )
@@ -169,7 +170,7 @@ pub(crate) async fn from_exam(db: &mut PgConnection, attempt_id: Uuid) -> Result
            order by ok desc, a.score::numeric / a.max_score desc limit 1) best
          left join lateral (select v.status, v.detail from evidence v
                             where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true
-         where this.id = $1 and now.status is distinct from 'exempt'::evidence_status
+         where this.id = $1 and e.withdrawn_at is null and cl.cancelled_at is null and now.status is distinct from 'exempt'::evidence_status
            and (now.status is distinct from (case when best.ok then 'met' else 'failed' end)::evidence_status
                 or now.detail is distinct from jsonb_build_object('score', best.score, 'maxScore', best.max_score))
            and not exists (select 1 from decisions d where d.enrollment_id = e.id)",

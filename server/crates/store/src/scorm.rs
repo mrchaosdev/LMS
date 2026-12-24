@@ -72,7 +72,7 @@ pub async fn launch(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid, lesson_id
          join classes c on c.id = e.class_id
          join lessons l on l.version_id = c.version_id
          join scorm_packages p on p.id = l.scorm_package_id
-         where e.id = $2 and e.user_id = $1 and l.id = $3",
+         where e.id = $2 and e.user_id = $1 and l.id = $3 and e.withdrawn_at is null",
     )
     .bind(user_id)
     .bind(enrollment_id)

@@ -2,7 +2,7 @@
 use axum::{
     Json,
     extract::{Query, State, rejection::{JsonRejection, QueryRejection}},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
 use lms_store::{PgPool, order};
@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::{
     Problem,
     auth::CurrentUser,
+    export,
     ids::{self, Ids},
     input::{choice, date, reason, term},
     paging::Page,
@@ -171,11 +172,5 @@ pub async fn report(
         .await
         .map_err(Problem::internal)?
         .map_err(Problem::internal)?;
-    let safe: String = number.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let headers = [
-        (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_owned()),
-        (header::CONTENT_DISPOSITION, format!("attachment; filename=\"bao-cao-{safe}.xlsx\"")),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
-    ];
-    Ok((headers, file))
+    Ok(export::attachment(&format!("bao-cao-{number}"), file))
 }

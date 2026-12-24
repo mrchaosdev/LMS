@@ -96,10 +96,16 @@ pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging)
 
 /// `ClassDetail` của một lớp người gọi phụ trách.
 pub async fn detail(pool: &PgPool, actor: Uuid, class_id: Uuid) -> Result<Value, StoreError> {
-    one(&mut *pool.acquire().await?, actor, class_id).await
+    view(&mut *pool.acquire().await?, actor, class_id, false).await
 }
 
-async fn one(db: &mut PgConnection, actor: Uuid, class_id: Uuid) -> Result<Value, StoreError> {
+/// `authorized`: người gọi đã kiểm quyền trong cùng transaction.
+pub(crate) async fn view(
+    db: &mut PgConnection,
+    actor: Uuid,
+    class_id: Uuid,
+    authorized: bool,
+) -> Result<Value, StoreError> {
     sqlx::query_scalar(concat!(
         "select ",
         summary!(),
@@ -118,11 +124,13 @@ async fn one(db: &mut PgConnection, actor: Uuid, class_id: Uuid) -> Result<Value
              'staff', (select coalesce(jsonb_agg(jsonb_build_object('fullName', u.full_name, 'email', u.email, 'role', s.role)
                             order by s.role, u.full_name, u.id), '[]'::jsonb)
                        from class_staff s join users u on u.id = s.user_id where s.class_id = cl.id))
-           from classes cl where cl.id = $2 and ",
-        is_staff!("cl.id", "")
+           from classes cl where cl.id = $2 and ($3 or ",
+        is_staff!("cl.id", ""),
+        ")"
     ))
     .bind(actor)
     .bind(class_id)
+    .bind(authorized)
     .fetch_optional(db)
     .await?
     .ok_or(StoreError::NotFound)
@@ -218,7 +226,7 @@ pub async fn create(pool: &PgPool, actor: Uuid, class: &NewClass) -> Result<Valu
     }
     let detail = json!({ "versionId": class.version_id });
     audit::record(&mut tx, Some(actor), None, "class.created", "class", &id.to_string(), detail).await?;
-    let view = one(&mut tx, actor, id).await?;
+    let view = view(&mut tx, actor, id, false).await?;
     tx.commit().await?;
     Ok(view)
 }

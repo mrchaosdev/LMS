@@ -5,15 +5,17 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
-use lms_store::{PgPool, account, session};
+use lms_store::{PgPool, account, profile, session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
     AppState, Problem,
-    auth::{Next, PendingUser, cookie_hash, set_cookie, token_hash},
-    crypto, limit,
+    auth::{CurrentUser, Next, PendingUser, cookie_hash, set_cookie, token_hash},
+    crypto,
+    input::full_name,
+    limit,
     limit::{ClientIp, Rule},
 };
 
@@ -84,4 +86,20 @@ pub async fn logout(State(pool): State<PgPool>, headers: HeaderMap) -> Result<im
         session::delete(&pool, &hash).await?;
     }
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, set_cookie(""))]))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ProfileInput {
+    full_name: String,
+}
+
+pub async fn update_profile(
+    State(pool): State<PgPool>,
+    CurrentUser(user): CurrentUser,
+    body: Result<Json<ProfileInput>, JsonRejection>,
+) -> Result<Json<Value>, Problem> {
+    let Json(input) = body.map_err(|_| Problem::invalid())?;
+    profile::update_name(&pool, user, full_name(&input.full_name)?).await?;
+    me_body(&pool, user, Next::Done).await
 }

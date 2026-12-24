@@ -6,12 +6,14 @@ mod auth;
 mod background;
 mod catalog;
 mod class;
+mod class_admin;
 mod console;
 mod content;
 mod course;
 mod crypto;
 mod evidence;
 mod exam;
+mod export;
 mod ids;
 mod import;
 mod input;
@@ -99,7 +101,22 @@ pub fn router(state: AppState) -> Router {
         .route("/attempts/{attempt_id}/submit", post(attempt::submit))
         .route("/course-versions", get(class::versions))
         .route("/classes", get(class::list).post(class::create))
-        .route("/classes/{class_id}", get(class::detail))
+        .route("/classes/{class_id}", get(class::detail).put(class_admin::update))
+        .route("/classes/{class_id}/sessions", post(class_admin::add_session))
+        .route(
+            "/classes/{class_id}/sessions/{session_id}",
+            put(class_admin::update_session).delete(class_admin::cancel_session),
+        )
+        .route("/classes/{class_id}/cancel", post(class_admin::cancel))
+        .route("/classes/{class_id}/learners.xlsx", get(class::export_learners))
+        .route("/enrollments/{enrollment_id}/withdrawal", post(class_admin::withdraw))
+        .route("/enrollments/{enrollment_id}/transfer", post(class_admin::transfer))
+        .route("/auth/password", put(password::change))
+        .route("/me/profile", put(account::update_profile))
+        .route("/admin/users.xlsx", get(admin::export_users))
+        .route("/admin/users/{user_id}/profile", put(admin::update_profile))
+        .route("/admin/audit.xlsx", get(admin::export_audit))
+        .route("/admin/certificates.xlsx", get(console::export_certificates))
         .route("/classes/{class_id}/learners", get(class::learners))
         .route("/classes/{class_id}/enrollments", post(class::enroll))
         .route(

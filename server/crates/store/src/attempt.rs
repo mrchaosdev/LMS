@@ -36,11 +36,11 @@ pub struct AttemptQuestion {
 pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: Uuid) -> Result<Started, StoreError> {
     let mut tx = pool.begin().await?;
     // Khóa ghi danh để các lần bấm đồng thời xếp hàng. Đề phải thuộc phiên bản của lớp.
-    let (max_attempts, lapsed): (i32, bool) = sqlx::query_as(
-        "select x.max_attempts, coalesce(e.expires_at < now(), false) from enrollments e
+    let (max_attempts, lapsed, cancelled): (i32, bool, bool) = sqlx::query_as(
+        "select x.max_attempts, coalesce(e.expires_at < now(), false), c.cancelled_at is not null from enrollments e
          join classes c on c.id = e.class_id
          join exams x on x.version_id = c.version_id
-         where e.id = $2 and e.user_id = $1 and x.id = $3
+         where e.id = $2 and e.user_id = $1 and x.id = $3 and e.withdrawn_at is null
          for no key update of e",
     )
     .bind(user_id)
@@ -49,6 +49,10 @@ pub async fn start(pool: &PgPool, user_id: Uuid, exam_id: Uuid, enrollment_id: U
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(StoreError::NotFound)?;
+
+    if cancelled {
+        return Err(StoreError::ClassCancelled);
+    }
 
     let open: Option<(Uuid, bool)> = sqlx::query_as(
         "select id, clock_timestamp() > deadline_at + interval '5 seconds' from attempts

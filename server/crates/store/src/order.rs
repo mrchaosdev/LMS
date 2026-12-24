@@ -245,12 +245,18 @@ impl Locked {
 
 /// Khóa đơn người gọi thấy được; không thấy thì `NotFound`.
 pub(crate) async fn lock(db: &mut PgConnection, actor: Uuid, id: Uuid) -> Result<Locked, StoreError> {
+    // Khóa rồi mới đọc ở câu lệnh sau: trạng thái lớp và tổ chức phải là bản sau khi chờ khóa.
+    sqlx::query(concat!("select o.id", order_from!(), " and o.id = $2 for update of o"))
+        .bind(actor)
+        .bind(id)
+        .execute(&mut *db)
+        .await?;
     sqlx::query_as(concat!(
         "select o.organization_id, o.class_id, o.status::text as status, o.expires_on < ",
         today!(),
         " as expired, g.deactivated_at is null as active, cl.cancelled_at is not null as cancelled",
         order_from!(),
-        " and o.id = $2 for update of o"
+        " and o.id = $2"
     ))
     .bind(actor)
     .bind(id)

@@ -5,6 +5,7 @@ use axum::{
     Json,
     extract::{Query, State, rejection::{JsonRejection, QueryRejection}},
     http::StatusCode,
+    response::Response,
 };
 use lms_domain::account::clean_email;
 use lms_store::{PgPool, class, enrollment};
@@ -16,6 +17,7 @@ use uuid::Uuid;
 use crate::{
     Problem,
     auth::CurrentUser,
+    export,
     ids::Ids,
     input::{choice, date, reason, term, text},
     paging::Page,
@@ -91,7 +93,7 @@ pub struct ClassInput {
     sessions: Vec<SessionInput>,
 }
 
-fn session(input: SessionInput) -> Result<class::NewSession, Problem> {
+pub(crate) fn session(input: SessionInput) -> Result<class::NewSession, Problem> {
     let invalid = |message| Problem::invalid().with_field("sessions", message);
     if input.ends_at <= input.starts_at {
         return Err(invalid("Giờ kết thúc phải sau giờ bắt đầu."));
@@ -161,6 +163,22 @@ pub async fn create(
     Ok((StatusCode::CREATED, Json(view)))
 }
 
+const LEARNER_STATES: &[&str] = &["ready", "held", "released", "withdrawn"];
+
+pub async fn export_learners(
+    State(pool): State<PgPool>,
+    CurrentUser(user): CurrentUser,
+    Ids(class_id): Ids<Uuid>,
+    params: Params,
+) -> Result<Response, Problem> {
+    let Query(params) = params.map_err(|_| Problem::invalid())?;
+    let state = choice(params.state.as_deref(), LEARNER_STATES, "state")?;
+    let (criteria, rows) = enrollment::export_learners(&pool, user, class_id, state).await?;
+    let mut titles = export::titles(&["Họ tên", "Email", "Tổ chức", "Trạng thái", "Mã chứng chỉ", "Hạn học"]);
+    titles.extend(criteria);
+    export::table("hoc-vien", titles, rows).await
+}
+
 pub async fn learners(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
@@ -169,7 +187,7 @@ pub async fn learners(
     params: Params,
 ) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let state = choice(params.state.as_deref(), &["ready", "held", "released", "withdrawn"], "state")?;
+    let state = choice(params.state.as_deref(), LEARNER_STATES, "state")?;
     let q = term(params.q.as_deref())?;
     Ok(page.respond(enrollment::learners(&pool, user, class_id, q, state, page.window()).await?))
 }

@@ -9,17 +9,9 @@ use crate::{
     staff::{self, Role},
 };
 
-/// Học viên xếp theo họ tên. `state`: `ready`, `held`, `released`, `withdrawn`; bỏ trống là mọi người chưa rút.
-pub async fn learners(
-    pool: &PgPool,
-    actor: Uuid,
-    class_id: Uuid,
-    term: &str,
-    state: Option<&str>,
-    page: Paging,
-) -> Result<Value, StoreError> {
-    staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Any).await?;
-    Ok(sqlx::query_scalar(listing!(
+/// Bộ lọc dùng chung: `$1` người gọi, `$2` lớp, `$3` từ khóa, `$4` trạng thái.
+macro_rules! learners_filtered {
+    () => {
         concat!(
             "select * from (
                select e.id, u.full_name,
@@ -36,7 +28,63 @@ pub async fn learners(
             " and ",
             contains_text!("u.full_name || ' ' || u.email", "$3"),
             ") x where case when $4::text is null then x.state <> 'withdrawn' else x.state = $4 end"
-        ),
+        )
+    };
+}
+
+/// Tiêu đề cột điều kiện và các dòng: họ tên, email, tổ chức, trạng thái, mã chứng chỉ, hạn học, từng điều kiện.
+pub async fn export_learners(
+    pool: &PgPool,
+    actor: Uuid,
+    class_id: Uuid,
+    state: Option<&str>,
+) -> Result<(Vec<String>, audit::Rows), StoreError> {
+    staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Any).await?;
+    let criteria: Vec<String> = sqlx::query_scalar(
+        "select c.label from criteria c join classes cl on cl.version_id = c.version_id
+         where cl.id = $1 order by c.position",
+    )
+    .bind(class_id)
+    .fetch_all(pool)
+    .await?;
+    let rows = sqlx::query_scalar(concat!(
+        "select array[u.full_name, u.email, o.name, f.state, ",
+        certificate_code!(),
+        ", to_char(e.expires_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')]
+             || array(select ",
+        latest_status!(),
+        " from criteria c where c.version_id = cl.version_id order by c.position)
+         from (",
+        learners_filtered!(),
+        ") f
+         join enrollments e on e.id = f.id
+         join classes cl on cl.id = e.class_id
+         join users u on u.id = e.user_id
+         left join organizations o on o.id = e.organization_id
+         order by f.full_name, f.id limit $5"
+    ))
+    .bind(actor)
+    .bind(class_id)
+    .bind("")
+    .bind(state)
+    .bind(audit::EXPORT_FETCH)
+    .fetch_all(pool)
+    .await?;
+    Ok((criteria, audit::exported(pool, actor, &format!("learners:{class_id}"), rows).await?))
+}
+
+/// Học viên xếp theo họ tên. `state`: `ready`, `held`, `released`, `withdrawn`; bỏ trống là mọi người chưa rút.
+pub async fn learners(
+    pool: &PgPool,
+    actor: Uuid,
+    class_id: Uuid,
+    term: &str,
+    state: Option<&str>,
+    page: Paging,
+) -> Result<Value, StoreError> {
+    staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Any).await?;
+    Ok(sqlx::query_scalar(listing!(
+        learners_filtered!(),
         "full_name, id",
         concat!(
             "(select jsonb_build_object('enrollmentId', e.id, 'fullName', u.full_name, 'email', u.email,
@@ -119,7 +167,9 @@ pub(crate) async fn enroll_in(
             .execute(&mut *db)
             .await?;
         added += sqlx::query(
-            "insert into enrollments (class_id, user_id) values ($1, $2) on conflict (class_id, user_id) do nothing",
+            // Người đã rút được ghi danh lại.
+            "insert into enrollments (class_id, user_id) values ($1, $2) on conflict (class_id, user_id)
+             do update set withdrawn_at = null, withdraw_reason = null where enrollments.withdrawn_at is not null",
         )
         .bind(class_id)
         .bind(user.id)

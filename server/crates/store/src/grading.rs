@@ -51,6 +51,7 @@ pub async fn submit(pool: &PgPool, user_id: Uuid, attempt_id: Uuid) -> Result<Ou
     .await?
     .ok_or(StoreError::NotFound)?;
     if open {
+        crate::exam::require_writable(&mut tx, user_id, attempt_id).await?;
         grade(&mut tx, attempt_id, false).await?;
     }
     // Điểm do người chấm chỉ hiện cho học viên sau khi công bố.

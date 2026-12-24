@@ -3,9 +3,10 @@ use axum::{
     Json,
     extract::{Query, State, rejection::{JsonRejection, QueryRejection}},
     http::StatusCode,
+    response::Response,
 };
 use lms_domain::account::{check_grant, clean_email};
-use lms_store::{PgPool, admin, audit};
+use lms_store::{PgPool, admin, audit, profile};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -13,8 +14,9 @@ use uuid::Uuid;
 use crate::{
     Problem,
     auth::Admin,
+    export,
     ids::Ids,
-    input::{choice, date, reason, term},
+    input::{choice, date, full_name, reason, term},
     paging::Page,
 };
 
@@ -77,6 +79,72 @@ fn grants(input: Vec<RoleGrant>) -> Result<Vec<admin::Grant>, Problem> {
         .collect()
 }
 
+fn user_filter(params: &UserParams) -> Result<admin::Filter<'_>, Problem> {
+    let status = choice(params.status.as_deref(), &["active", "disabled"], "status")?;
+    Ok(admin::Filter {
+        term: term(params.q.as_deref())?,
+        role: choice(params.role.as_deref(), &ROLES, "role")?,
+        disabled: status.map(|s| s == "disabled"),
+    })
+}
+
+fn audit_filter(params: &AuditParams) -> Result<audit::Filter<'_>, Problem> {
+    let day = |raw: Option<&str>, field| raw.filter(|v| !v.is_empty()).map(|v| date(v, field)).transpose();
+    let action = params.action.as_deref().filter(|v| !v.is_empty());
+    if action.is_some_and(|a| a.chars().count() > 60 || a.contains('\0')) {
+        return Err(Problem::invalid().with_field("action", "Tối đa 60 ký tự."));
+    }
+    Ok(audit::Filter {
+        term: term(params.q.as_deref())?,
+        action,
+        from: day(params.from.as_deref(), "from")?,
+        to: day(params.to.as_deref(), "to")?,
+    })
+}
+
+pub async fn export_users(
+    State(pool): State<PgPool>,
+    Admin(actor): Admin,
+    params: Result<Query<UserParams>, QueryRejection>,
+) -> Result<Response, Problem> {
+    let Query(params) = params.map_err(|_| Problem::invalid())?;
+    let rows = admin::export_users(&pool, actor, &user_filter(&params)?).await?;
+    let titles = export::titles(&["Họ tên", "Email", "Vai trò", "Xác thực hai lớp", "Trạng thái", "Ngày tạo"]);
+    export::table("tai-khoan", titles, rows).await
+}
+
+pub async fn export_audit(
+    State(pool): State<PgPool>,
+    Admin(actor): Admin,
+    params: Result<Query<AuditParams>, QueryRejection>,
+) -> Result<Response, Problem> {
+    let Query(params) = params.map_err(|_| Problem::invalid())?;
+    let rows = audit::export(&pool, actor, &audit_filter(&params)?).await?;
+    let titles = export::titles(&["Thời điểm", "Người làm", "Hành động", "Đối tượng", "Mã", "Chi tiết"]);
+    export::table("nhat-ky", titles, rows).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ProfileInput {
+    full_name: String,
+    email: String,
+    reason: String,
+}
+
+pub async fn update_profile(
+    State(pool): State<PgPool>,
+    Admin(actor): Admin,
+    Ids(user_id): Ids<Uuid>,
+    body: Result<Json<ProfileInput>, JsonRejection>,
+) -> Result<Json<Value>, Problem> {
+    let Json(input) = body.map_err(|_| Problem::invalid())?;
+    let email = clean_email(&input.email).ok_or_else(|| Problem::invalid().with_field("email", "Email sai dạng."))?;
+    let name = full_name(&input.full_name)?;
+    let reason = reason(&input.reason)?;
+    Ok(Json(profile::admin_update(&pool, actor, user_id, name, email, reason).await?))
+}
+
 pub async fn list_users(
     State(pool): State<PgPool>,
     Admin(actor): Admin,
@@ -84,12 +152,7 @@ pub async fn list_users(
     params: Result<Query<UserParams>, QueryRejection>,
 ) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let status = choice(params.status.as_deref(), &["active", "disabled"], "status")?;
-    let filter = admin::Filter {
-        term: term(params.q.as_deref())?,
-        role: choice(params.role.as_deref(), &ROLES, "role")?,
-        disabled: status.map(|s| s == "disabled"),
-    };
+    let filter = user_filter(&params)?;
     Ok(page.respond(admin::list_users(&pool, actor, &filter, page.window()).await?))
 }
 
@@ -120,10 +183,7 @@ pub async fn create_user(
 ) -> Result<(StatusCode, Json<Value>), Problem> {
     let Json(input) = body.map_err(|_| Problem::invalid())?;
     let email = clean_email(&input.email).ok_or_else(|| Problem::invalid().with_field("email", "Email sai dạng."))?;
-    let name = input.full_name.trim();
-    if name.is_empty() || name.chars().count() > 200 || name.chars().any(char::is_control) {
-        return Err(Problem::invalid().with_field("fullName", "Họ tên từ 1 đến 200 ký tự."));
-    }
+    let name = full_name(&input.full_name)?;
     let user = admin::create_user(&pool, actor, email, name, &grants(input.roles)?).await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
@@ -154,16 +214,6 @@ pub async fn list_audit(
     params: Result<Query<AuditParams>, QueryRejection>,
 ) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let day = |raw: Option<&str>, field| raw.filter(|v| !v.is_empty()).map(|v| date(v, field)).transpose();
-    let action = params.action.as_deref().filter(|v| !v.is_empty());
-    if action.is_some_and(|a| a.chars().count() > 60 || a.contains('\0')) {
-        return Err(Problem::invalid().with_field("action", "Tối đa 60 ký tự."));
-    }
-    let filter = audit::Filter {
-        term: term(params.q.as_deref())?,
-        action,
-        from: day(params.from.as_deref(), "from")?,
-        to: day(params.to.as_deref(), "to")?,
-    };
+    let filter = audit_filter(&params)?;
     Ok(page.respond(audit::list(&pool, actor, &filter, page.window()).await?))
 }

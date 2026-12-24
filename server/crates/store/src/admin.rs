@@ -27,17 +27,46 @@ pub struct Filter<'a> {
     pub disabled: Option<bool>,
 }
 
-/// Mới tạo trước.
-pub async fn list_users(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging) -> Result<Value, StoreError> {
-    account::require_admin(&mut *pool.acquire().await?, actor).await?;
-    Ok(sqlx::query_scalar(listing!(
+/// Bộ lọc dùng chung cho danh sách và bản xuất: `$1` từ khóa, `$2` vai trò, `$3` đã khóa.
+macro_rules! users_filtered {
+    () => {
         concat!(
             "select u.id, u.created_at from users u
              where ($2::text is null or exists (select 1 from memberships m
                                                 where m.user_id = u.id and m.role::text = $2))
                and ($3::bool is null or (u.disabled_at is not null) = $3) and ",
             contains_text!("u.full_name || ' ' || u.email", "$1")
-        ),
+        )
+    };
+}
+
+/// Cột: họ tên, email, vai trò, hai lớp, tình trạng, ngày tạo.
+pub async fn export_users(pool: &PgPool, actor: Uuid, filter: &Filter<'_>) -> Result<audit::Rows, StoreError> {
+    account::require_admin(&mut *pool.acquire().await?, actor).await?;
+    let rows = sqlx::query_scalar(concat!(
+        "select array[u.full_name, u.email,
+                (select string_agg(m.role::text, ', ' order by m.role) from memberships m where m.user_id = u.id),
+                case when u.mfa_enabled_at is null then 'Chưa bật' else 'Đã bật' end,
+                case when u.disabled_at is null then 'Hoạt động' else 'Đã khóa' end,
+                to_char(u.created_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI')]
+         from (",
+        users_filtered!(),
+        ") f join users u on u.id = f.id order by f.created_at desc, f.id desc limit $4"
+    ))
+    .bind(filter.term)
+    .bind(filter.role)
+    .bind(filter.disabled)
+    .bind(audit::EXPORT_FETCH)
+    .fetch_all(pool)
+    .await?;
+    audit::exported(pool, actor, "users", rows).await
+}
+
+/// Mới tạo trước.
+pub async fn list_users(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging) -> Result<Value, StoreError> {
+    account::require_admin(&mut *pool.acquire().await?, actor).await?;
+    Ok(sqlx::query_scalar(listing!(
+        users_filtered!(),
         "created_at desc, id desc",
         concat!("(select ", user_json!(), " from users u where u.id = f.id)"),
         "$4",
@@ -52,7 +81,7 @@ pub async fn list_users(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: P
     .await?)
 }
 
-async fn one_user(db: &mut PgConnection, id: Uuid) -> Result<Value, StoreError> {
+pub(crate) async fn one_user(db: &mut PgConnection, id: Uuid) -> Result<Value, StoreError> {
     sqlx::query_scalar(concat!("select ", user_json!(), " from users u where u.id = $1"))
         .bind(id)
         .fetch_optional(db)

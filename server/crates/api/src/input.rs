@@ -58,3 +58,12 @@ pub fn is_slug(value: &str) -> bool {
     value.len() <= 120
         && value.split('-').all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
 }
+
+/// Họ tên đã bỏ khoảng trắng hai đầu.
+pub fn full_name(raw: &str) -> Result<&str, Problem> {
+    let name = raw.trim();
+    if name.is_empty() || name.chars().count() > 200 || name.chars().any(char::is_control) {
+        return Err(Problem::invalid().with_field("fullName", "Họ tên từ 1 đến 200 ký tự."));
+    }
+    Ok(name)
+}

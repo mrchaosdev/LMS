@@ -43,6 +43,10 @@ impl Problem {
     pub const fn file_rejected(reason: &'static str) -> Self {
         Self::new(StatusCode::UNPROCESSABLE_ENTITY, "file_rejected", reason)
     }
+    pub const fn too_many_rows() -> Self {
+        let title = "Quá 50.000 dòng. Thu hẹp bằng ô tìm kiếm hoặc bộ lọc rồi xuất lại.";
+        Self::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid", title)
+    }
     pub const fn forbidden() -> Self {
         Self::new(StatusCode::FORBIDDEN, "forbidden", "Bạn không được thực hiện thao tác này.")
     }
@@ -81,6 +85,7 @@ impl From<StoreError> for Problem {
             StoreError::EnrollmentExpired => {
                 Self::new(StatusCode::CONFLICT, "enrollment_expired", "Đã hết hạn học. Liên hệ điều phối viên để gia hạn.")
             }
+            StoreError::TooManyRows => Self::too_many_rows(),
             StoreError::NotEnoughSeats => {
                 Self::new(StatusCode::CONFLICT, "not_enough_seats", "Đơn không còn đủ chỗ trống.")
             }

@@ -1,6 +1,6 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
-use lms_store::{StoreError, certificate, invitation, jobs, password, registration};
+use lms_store::{StoreError, certificate, class_admin, invitation, jobs, password, registration};
 use uuid::Uuid;
 
 use crate::{AppState, auth::token_hash, crypto, release::verify_url};
@@ -11,6 +11,7 @@ const KINDS: &[&str] = &[
     jobs::CERTIFICATE_ISSUED,
     jobs::REGISTRATION_RECEIVED,
     jobs::SEAT_INVITATION,
+    jobs::CLASS_NOTICE,
 ];
 const BATCH: usize = 50;
 
@@ -37,6 +38,7 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::CERTIFICATE_ISSUED => certificate_mail(state, job).await,
         jobs::REGISTRATION_RECEIVED => registration_mail(state, job).await,
         jobs::SEAT_INVITATION => invitation_mail(state, job).await,
+        jobs::CLASS_NOTICE => class_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -125,6 +127,35 @@ async fn invitation_mail(state: &AppState, job: &jobs::Job) -> Result<(), String
     );
     let name = format!("{}-{}", job.id, &token_name(&token));
     deliver(state, name, draft.email, "Lời mời tham gia khóa học", body).await
+}
+
+async fn class_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let field = |name: &str| job.payload[name].as_str().unwrap_or_default();
+    let enrollment: Uuid = field("enrollment_id").parse().map_err(|_| "payload thiếu enrollment_id")?;
+    let Some(notice) = class_admin::notice(&state.pool, enrollment).await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    let (subject, what) = match field("event") {
+        "session_added" => ("Lớp có buổi học mới", "Có thêm một buổi học"),
+        "session_changed" => ("Buổi học đã đổi", "Một buổi học đã đổi thành"),
+        "session_cancelled" => ("Buổi học đã hủy", "Đã hủy buổi học"),
+        "class_cancelled" => ("Lớp học đã hủy", "Lớp đã hủy, chúng tôi sẽ liên hệ về phương án tiếp theo"),
+        _ => return Err("sự kiện lớp không biết".into()),
+    };
+    let mut when = String::new();
+    if !field("startsAt").is_empty() {
+        when = format!("\nThời gian: {} đến {} (giờ Việt Nam)", field("startsAt"), field("endsAt"));
+        if !field("venue").is_empty() {
+            when = format!("{when}\nĐịa điểm: {}", one_line(field("venue")));
+        }
+    }
+    let body = format!(
+        "Chào {},\n\n{what}. Lớp: \"{}\".{when}\n\nXem lịch mới nhất tại {}",
+        one_line(&notice.full_name),
+        one_line(&notice.class_title),
+        state.config.app_origin
+    );
+    deliver(state, format!("{}-class", job.id), notice.email, subject, body).await
 }
 
 fn one_line(value: &str) -> String {
