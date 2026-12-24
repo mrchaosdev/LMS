@@ -36,9 +36,9 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | xong | Xem docs/SECURITY-REVIEW.md |
 | 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | xong | 59 thao tác. Chưa đưa vào: đọc PDF ngay trong bài, thẻ ghi nhớ, bản tiếng Anh của khóa, chấm đôi, mẫu chứng chỉ riêng |
 | 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | xong | |
-| 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | đang làm | |
+| 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | xong | |
 | 5.4 | Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi | api-rust | gói trước | xong | |
-| 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | chờ | |
+| 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | đang làm | |
 | 5.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
 | 5.7 | Rà tệp tải lên, link video, quyền chấm | main | gói trước | chờ | |
 | 6.1 | Hợp đồng sổ điểm, huy hiệu, bảng xếp hạng, hội thoại, kiểm duyệt | main | gói trước | chờ | |
@@ -108,3 +108,4 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - 00:30 ngày 25/12: mở lại hợp đồng GĐ1 giữa bước code theo yêu cầu người dùng. Mọi danh sách phân trang có tổng số, tìm không dấu, lọc. `admin` là super admin: xem và làm được ở mọi lớp, thêm tổng quan, khóa tài khoản, tra chứng chỉ, việc nền hỏng. Công bố nhận đúng danh sách người thay cho số lượng. SCORM khai 409.
 - Còn nợ: cách ghi hoàn thành bài học không phải SCORM (GĐ3).
 - Migration GĐ2 đổi số thành 0004.
+- Hợp đồng GĐ6 phải thêm: công bố kết quả "chưa đạt" (hiện người trượt bị giữ lại, không có quyết định cuối), `courseId` trong ghi chú để lọc theo khóa, 200 cho addToWaitlist khi đã chờ, chấm lại được câu bỏ trống khi phúc khảo.

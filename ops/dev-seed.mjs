@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { seedLearning } from "../tests/e2e/support/learning.mjs";
 import { zip, zipFolder } from "../tests/e2e/support/zip.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -28,6 +29,7 @@ if (process.argv[2] === "reset") {
   if (!pkg.ok) throw new Error(`nhập gói mẫu: ${pkg.status}`);
   const { id } = await pkg.json();
   for (const f of ["class.sql", "catalog.sql", "orders.sql", "authoring.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
+  await seedLearning(base, headers.Origin, (...a) => psql(name, a));
   // Phiên có token đoán được chỉ dành cho test tự động.
   psql(name, ["-c", "delete from sessions"]);
   // Nạp lại thì giữ mật khẩu cũ.

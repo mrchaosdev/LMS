@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { formatTime, t } from "@/shared/i18n";
 import { api, errorText } from "@/shared/lib/api";
 import { LessonBlocks } from "@/shared/lesson/LessonBlocks";
-import type { Block, BlockResult, LessonAsset } from "@/shared/lesson/types";
+import type { Block, BlockResult, LessonAsset, SaveProgress, VideoProgress } from "@/shared/lesson/types";
+import { clock, total } from "@/shared/lesson/video/ranges";
+import { jumpTo } from "./jump";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Loading } from "@/shared/ui/Loading";
@@ -13,7 +15,7 @@ import { enrollmentKey } from "./queries";
 
 type LearnerLesson = {
   id: string; title: string; minutes: number | null; blocks: Block[]; assets: LessonAsset[];
-  lastBlock: string | null; answers: Record<string, BlockResult>; completedAt: string | null;
+  lastBlock: string | null; answers: Record<string, BlockResult>; completedAt: string | null; videos?: Record<string, VideoProgress>;
 };
 
 type Props = { enrollmentId: string; lessonId: string; next: { to: string; label: string } };
@@ -63,17 +65,33 @@ export function OwnLesson({ enrollmentId, lessonId, next }: Props) {
     [],
   );
 
+  const onProgress: SaveProgress = async (blockId, position, ranges, keepalive) => {
+    const saved = await api<VideoProgress>(`${path}/videos/${blockId}`, { method: "PUT", body: { position, ranges }, keepalive });
+    client.setQueryData<LearnerLesson>(key, (now) => now && { ...now, videos: { ...now.videos, [blockId]: saved } });
+    return saved;
+  };
+
+  // Mở từ một ghi chú: tới đúng chỗ ghi, không tới chỗ đọc dở.
+  const [params] = useSearchParams();
+  const wantBlock = params.get("khoi");
+  const wantAt = params.get("giay");
+
   // Mở lại đúng chỗ đang đọc dở, chỉ một lần.
   const restored = useRef(false);
   useEffect(() => {
     if (!lesson || restored.current) return;
     restored.current = true;
+    if (wantBlock || wantAt) {
+      // Chờ trình phát gắn xong rồi mới nhảy.
+      requestAnimationFrame(() => jumpTo(wantBlock, wantAt === null ? null : Number(wantAt)));
+      return;
+    }
     if (!lesson.lastBlock || lesson.lastBlock === lesson.blocks[0]?.id) return;
     const target = document.getElementById(`khoi-${lesson.lastBlock}`);
     if (!target) return;
     target.scrollIntoView({ block: "start" });
     setResumed(true);
-  }, [lesson]);
+  }, [lesson, wantBlock, wantAt]);
   usePosition(path, lesson, signal, setHeld);
 
   // Đã cuộn đi chỗ khác thì lời báo hết việc, không che chữ nữa.
@@ -103,18 +121,27 @@ export function OwnLesson({ enrollmentId, lessonId, next }: Props) {
   if (!lesson)
     return <div className="mx-auto w-full max-w-[70ch] px-4 py-6">{query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : <Loading rows={6} />}</div>;
 
-  // Còn câu nào chưa làm thì nói rõ, bấm là tới.
-  const todo = lesson.blocks.flatMap((b, i) => {
+  // Còn việc nào chưa xong thì nói rõ, bấm là tới.
+  const todo = lesson.blocks.flatMap((b, i): { id: string; text: string; go: () => void }[] => {
+    const n = i + 1;
+    if (b.type === "video") {
+      const items = (b.data.cues ?? [])
+        .filter((c) => !lesson.answers[c.id])
+        .map((c) => ({ id: c.id, text: t("own.cue", { time: clock(c.at), question: c.prompt }), go: () => jumpTo(b.id, c.at, c.id) }));
+      const seen = lesson.videos?.[b.id];
+      const need = b.data.minPercent;
+      if (need && !seen?.done) {
+        const length = b.data.durationSeconds ?? 0;
+        const percent = seen && length ? Math.floor((total(seen.ranges) / length) * 100) : 0;
+        items.unshift({ id: b.id, text: t("own.watch", { n, percent, need }), go: () => jumpTo(b.id, seen?.positionSeconds ?? 0) });
+      }
+      return items;
+    }
     if (b.type !== "quiz" && b.type !== "scenario") return [];
     const done = lesson.answers[b.id];
     const why = !done ? "own.unanswered" : b.type === "quiz" && b.data.mustPass && !done.correct ? "own.mustPass" : null;
-    return why ? [{ id: b.id, text: t(why, { n: i + 1, question: b.type === "quiz" ? b.data.prompt : b.data.question }) }] : [];
+    return why ? [{ id: b.id, text: t(why, { n, question: b.type === "quiz" ? b.data.prompt : b.data.question }), go: () => jumpTo(b.id, null) }] : [];
   });
-  const go = (id: string) => {
-    const target = document.getElementById(`khoi-${id}`);
-    target?.scrollIntoView({ block: "start" });
-    target?.querySelector<HTMLElement>("input:not(:disabled)")?.focus({ preventScroll: true });
-  };
 
   return (
     <div className="mx-auto grid w-full max-w-[75ch] grid-cols-[minmax(0,1fr)] content-start gap-6 bg-paper px-4 py-6 md:px-8">
@@ -136,7 +163,7 @@ export function OwnLesson({ enrollmentId, lessonId, next }: Props) {
           </Button>
         </div>
       )}
-      <LessonBlocks blocks={lesson.blocks} assets={Object.fromEntries(lesson.assets.map((a) => [a.id, a]))} answers={lesson.answers} onAnswer={answer} />
+      <LessonBlocks blocks={lesson.blocks} assets={Object.fromEntries(lesson.assets.map((a) => [a.id, a]))} answers={lesson.answers} onAnswer={answer} videos={lesson.videos} onProgress={onProgress} />
       <div className="grid gap-3 border-t-2 border-ink pt-4">
         {lesson.completedAt ? (
           <>
@@ -155,7 +182,7 @@ export function OwnLesson({ enrollmentId, lessonId, next }: Props) {
                 <ul>
                   {todo.map((item) => (
                     <li key={item.id}>
-                      <button type="button" className="min-h-11 py-1 text-left break-words underline underline-offset-4" onClick={() => go(item.id)}>
+                      <button type="button" className="min-h-11 py-1 text-left break-words underline underline-offset-4" onClick={item.go}>
                         {item.text}
                       </button>
                     </li>

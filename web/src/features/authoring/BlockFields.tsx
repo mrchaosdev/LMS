@@ -7,6 +7,7 @@ import { TextArea } from "@/shared/ui/TextArea";
 import { AssetField } from "./AssetField";
 import { QuizFields, ScenarioFields } from "./QuestionFields";
 import type { Asset } from "./types";
+import { VideoRules } from "./VideoFields";
 
 // Thư viện soạn chữ chỉ tải khi bài có khối chữ.
 const TextEditor = lazy(() => import("./TextEditor").then((m) => ({ default: m.TextEditor })));
@@ -20,7 +21,7 @@ export function newBlock(type: BlockType): Block {
     case "image":
       return { id, type, data: { assetId: null, alt: "", decorative: false, caption: "" } };
     case "video":
-      return { id, type, data: { assetId: null, title: "", captionsId: null, transcript: "" } };
+      return { id, type, data: { assetId: null, title: "", captionsId: null, transcript: "", durationSeconds: null, minPercent: null, cues: [] } };
     case "file":
       return { id, type, data: { assetId: null, label: "" } };
     case "quiz":
@@ -78,9 +79,10 @@ export function BlockFields({ block, label, courseId, assets, onChange, onAsset 
       return (
         <div className="grid gap-3">
           <Field label={t("video.title")} maxLength={200} value={block.data.title} onChange={(e) => set({ title: e.target.value })} />
-          <AssetField label={t("video.file")} courseId={courseId} kind="video" asset={found(block.data.assetId)} onPick={(a) => set({ assetId: picked(a), ...(a && !block.data.title ? { title: stem(a) } : {}) })} />
+          <AssetField label={t("video.file")} courseId={courseId} kind="video" asset={found(block.data.assetId)} onPick={(a) => set({ assetId: picked(a), durationSeconds: null, ...(a && !block.data.title ? { title: stem(a) } : {}) })} />
           <AssetField label={t("video.captions")} courseId={courseId} kind="captions" asset={found(block.data.captionsId)} onPick={(a) => set({ captionsId: picked(a) })} />
           <TextArea label={t("video.transcript")} hint={t("video.transcriptHint")} rows={3} maxLength={50000} value={block.data.transcript} onChange={(e) => set({ transcript: e.target.value })} />
+          <VideoRules data={block.data} url={found(block.data.assetId)?.url} onChange={set} />
         </div>
       );
     }

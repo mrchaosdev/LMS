@@ -48,7 +48,7 @@ export function PublicLayout() {
             <LangButton className="justify-self-start @max-7xl:px-0" />
           </div>
           {pathname !== LOGIN && (
-            <Link to={signedIn ? homeFor(me) : LOGIN} className={buttonClass("primary", "flex-none max-sm:px-3")}>
+            <Link to={signedIn ? homeFor(me) : LOGIN} className={buttonClass("primary", "max-w-full flex-none max-sm:px-3")}>
               {t(learner ? "home.nav.continue" : signedIn ? "common.workspace" : "common.login")}
             </Link>
           )}
@@ -60,13 +60,13 @@ export function PublicLayout() {
       <main id="main">
         <Outlet />
       </main>
-      <footer className="border-t-6 border-signal bg-ink text-paper print:hidden">
+      <footer className="day border-t-6 border-signal bg-ink text-paper print:hidden">
         <div className="mx-auto grid max-w-[1328px] grid-cols-2 gap-x-6 gap-y-8 px-4 py-12 md:grid-cols-[2fr_1fr_1fr] md:gap-x-12 lg:px-14">
           <div className="max-md:col-span-2">
             <p className="text-section font-bold">{t("app.full")}</p>
             <p className="mt-2 max-w-[44ch] text-steel">{t("home.footer.note")}</p>
           </div>
-          <nav aria-label={t("catalog.by.field")}>
+          <nav aria-label={t("catalog.by.field")} className="wrap-anywhere">
             <p className="font-bold">{t("catalog.by.field")}</p>
             {FIELDS.map((f) => (
               <Link key={f} to={`/khoa-hoc?field=${f}`} className="flex min-h-11 items-center underline-offset-4 lg:min-h-9 hover:underline">
@@ -74,7 +74,7 @@ export function PublicLayout() {
               </Link>
             ))}
           </nav>
-          <nav aria-label={t("common.footer")}>
+          <nav aria-label={t("common.footer")} className="wrap-anywhere">
             <p className="font-bold">{t("home.footer.more")}</p>
             {LINKS.map(([to, key]) => (
               <Link key={to} to={to} className="flex min-h-11 items-center underline-offset-4 lg:min-h-9 hover:underline">

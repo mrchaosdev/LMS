@@ -2,16 +2,20 @@ import { t } from "@/shared/i18n";
 import { fileSize } from "./format";
 import { Quiz, Scenario } from "./Questions";
 import { RichText } from "./RichText";
-import type { AnswerBlock, Block, BlockResult, LessonAsset } from "./types";
+import type { AnswerBlock, Block, BlockResult, LessonAsset, SaveProgress, VideoProgress } from "./types";
+import { VideoPlayer } from "./video/VideoPlayer";
 
 type Props = {
   blocks: Block[];
   assets: Record<string, LessonAsset>;
   answers?: Record<string, BlockResult> | undefined;
   onAnswer: AnswerBlock;
+  /** Chỉ trang học thật mới ghi tiến độ xem; bản xem trước để trống. */
+  videos?: Record<string, VideoProgress> | undefined;
+  onProgress?: SaveProgress | undefined;
 };
 
-function One({ block, assets, answers, onAnswer }: Props & { block: Block }) {
+function One({ block, assets, answers, onAnswer, videos, onProgress }: Props & { block: Block }) {
   const asset = (id: string | null) => (id ? assets[id] : undefined);
   const missing = <p className="border border-dashed border-control p-4 text-muted">{t("lessonView.noFile")}</p>;
   if (block.type === "text") return <RichText doc={block.data.doc} />;
@@ -32,19 +36,17 @@ function One({ block, assets, answers, onAnswer }: Props & { block: Block }) {
     const captions = asset(block.data.captionsId);
     if (!file) return missing;
     return (
-      <div className="grid gap-2">
-        {block.data.title && <h3 className="break-words">{block.data.title}</h3>}
-        {/* Máy chủ tệp cho phép CORS đúng origin, nhờ đó phụ đề khác origin chạy được. */}
-        <video controls preload="metadata" crossOrigin="anonymous" src={file.url} aria-label={block.data.title || file.fileName} className="w-full rounded-field bg-ink">
-          {captions && <track kind="captions" src={captions.url} srcLang="vi" label={t("lessonView.captions")} default />}
-        </video>
-        {block.data.transcript && (
-          <details>
-            <summary className="min-h-11 cursor-pointer py-2 font-semibold">{t("lessonView.transcript")}</summary>
-            <p className="break-words whitespace-pre-line">{block.data.transcript}</p>
-          </details>
-        )}
-      </div>
+      <VideoPlayer
+        key={file.url}
+        block={block}
+        src={file.url}
+        fileName={file.fileName}
+        captions={captions?.url}
+        progress={videos?.[block.id]}
+        onProgress={onProgress}
+        answers={answers}
+        onAnswer={onAnswer}
+      />
     );
   }
   const file = asset(block.data.assetId);
@@ -63,7 +65,7 @@ export function LessonBlocks(props: Props) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 text-lesson">
       {props.blocks.map((block) => (
-        <section key={block.id} id={`khoi-${block.id}`} className="min-w-0">
+        <section key={block.id} id={`khoi-${block.id}`} className="min-w-0 scroll-mt-16">
           <One {...props} block={block} />
         </section>
       ))}

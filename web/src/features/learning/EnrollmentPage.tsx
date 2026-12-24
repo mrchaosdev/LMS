@@ -12,6 +12,7 @@ import { Exams } from "./Exams";
 import { Lessons } from "./Lessons";
 import { isExpired, nextStep } from "./next";
 import { useEnrollment } from "./queries";
+import { Survey } from "./Survey";
 
 function Conditions({ detail }: { detail: MyEnrollmentDetail }) {
   const [params, setParams] = useSearchParams();
@@ -95,6 +96,7 @@ export function EnrollmentPage() {
       <PageBody>
         {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
         <Expiry expiresAt={d.expiresAt} />
+        <Survey key={d.enrollmentId} enrollmentId={d.enrollmentId} />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid gap-8">
             <Conditions detail={d} />

@@ -15,6 +15,9 @@ const reviews: Item = { to: "/duyet", label: "nav.reviews" };
 export const NAV: Record<Role, Item[]> = {
   learner: [
     { to: "/hoc", label: "nav.myClasses" },
+    { to: "/lo-trinh", label: "nav.paths" },
+    { to: "/ghi-chu", label: "nav.notes" },
+    { to: "/ho-so", label: "nav.transcript" },
     { to: "/chung-chi", label: "nav.certificates" },
     { to: "/khoa-hoc", label: "nav.findCourses" },
   ],

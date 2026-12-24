@@ -18,6 +18,13 @@ export function previewGrader(blocks: Block[]): AnswerBlock {
       result.correct = picked?.best === true;
       result.feedback = picked?.feedback || null;
     }
+    // Câu hỏi chen giữa video: mã câu nằm trong khối video.
+    const cue = blocks.flatMap((b) => (b.type === "video" ? (b.data.cues ?? []) : [])).find((c) => c.id === blockId);
+    if (cue) {
+      const right = cue.options.filter((o) => o.correct).map((o) => o.id);
+      result.correct = right.length === choice.length && right.every((id) => choice.includes(id));
+      if (result.correct || n >= 2) result.explanation = cue.explanation || null;
+    }
     return result;
   };
 }

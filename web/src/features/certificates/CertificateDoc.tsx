@@ -6,14 +6,14 @@ import { validity } from "./validity";
 export function CertificateDoc({ certificate, className = "" }: { certificate: Certificate; className?: string }) {
   const state = validity(certificate);
   return (
-    <article className={`relative grid w-full grid-cols-[12px_minmax(0,1fr)] border border-control bg-paper md:grid-cols-[28px_minmax(0,1fr)] print:min-h-[180mm] print:border-0 ${className}`}>
+    <article className={`day relative grid w-full grid-cols-[12px_minmax(0,1fr)] border border-control bg-paper md:grid-cols-[28px_minmax(0,1fr)] print:h-[184mm] print:break-inside-avoid print:border-2 print:border-ink ${className}`}>
       <div className="bg-safety" aria-hidden="true" />
-      <div className="grid min-w-0 gap-6 p-5 md:p-10 print:content-between print:gap-3 print:p-6">
-        <div className="flex items-start justify-between gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 p-5 md:p-10 print:content-between print:gap-3 print:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <p className="font-bold">{t("app.full")}</p>
           <p className="rounded-field border-2 border-ink px-3 font-bold">{t("art.specimen")}</p>
         </div>
-        <h2 className="text-question font-bold text-balance text-brand">{t("cert.heading")}</h2>
+        <h2 className="text-question font-bold text-balance break-words text-brand">{t("cert.heading")}</h2>
         <div>
           <p className="text-muted">{t("cert.to")}</p>
           <p className="title-display break-words">{certificate.fullName}</p>

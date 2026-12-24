@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "vite";
+import { seedLearning } from "./learning.mjs";
 import { zip, zipFolder } from "./zip.mjs";
 
 export const DB = "lms_e2e";
@@ -58,6 +59,7 @@ async function seed(base, origin) {
   if (!r.ok) throw new Error(`nhập gói mẫu: ${r.status}`);
   const { id } = await r.json();
   for (const f of ["class.sql", "catalog.sql", "orders.sql", "authoring.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql("-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`);
+  await seedLearning(`${base}/api`, origin, psql);
 }
 function stop() {
   for (const c of children) c.kill();

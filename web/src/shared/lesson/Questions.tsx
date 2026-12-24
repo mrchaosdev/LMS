@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { t } from "@/shared/i18n";
 import { errorText } from "@/shared/lib/api";
 import { Button } from "@/shared/ui/Button";
-import type { AnswerBlock, BlockResult, QuizBlock, ScenarioBlock } from "./types";
+import type { AnswerBlock, BlockResult, QuizBlock, ScenarioBlock, VideoCue } from "./types";
 
 type Ask = {
   blockId: string;
@@ -12,9 +12,10 @@ type Ask = {
   result: BlockResult | undefined;
   onAnswer: AnswerBlock;
   kind: "quiz" | "scenario";
+  onDone?: (result: BlockResult) => void;
 };
 
-function Answering({ blockId, legend, multiple, options, result, onAnswer, kind }: Ask) {
+function Answering({ blockId, legend, multiple, options, result, onAnswer, kind, onDone }: Ask) {
   const name = useId();
   const [picked, setPicked] = useState<string[]>(result?.choice ?? []);
   const [mine, setMine] = useState(result);
@@ -26,7 +27,9 @@ function Answering({ blockId, legend, multiple, options, result, onAnswer, kind 
     setSending(true);
     setProblem("");
     try {
-      setMine(await onAnswer(blockId, picked));
+      const got = await onAnswer(blockId, picked);
+      setMine(got);
+      onDone?.(got);
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -84,4 +87,9 @@ export function Scenario({ block, result, onAnswer }: { block: ScenarioBlock; re
       <Answering kind="scenario" blockId={block.id} legend={question} multiple={false} options={choices} result={result} onAnswer={onAnswer} />
     </div>
   );
+}
+
+/** Câu hỏi chen giữa video: chấm như câu trắc nghiệm trong bài. */
+export function CueQuestion({ cue, result, onAnswer, onDone }: { cue: VideoCue; result: BlockResult | undefined; onAnswer: AnswerBlock; onDone?: (result: BlockResult) => void }) {
+  return <Answering kind="quiz" blockId={cue.id} legend={cue.prompt} multiple={cue.multiple} options={cue.options} result={result} onAnswer={onAnswer} {...(onDone ? { onDone } : {})} />;
 }

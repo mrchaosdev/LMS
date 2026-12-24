@@ -8,6 +8,8 @@ import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
 import { PasswordField } from "@/shared/ui/PasswordField";
+import { DisplaySettings } from "./DisplaySettings";
+import { WelcomeDialog } from "./Welcome";
 
 const Done = ({ text }: { text: string }) => (
   <p role="status" className={text ? "border-l-8 border-ok bg-paper p-3 font-semibold" : "sr-only"}>
@@ -117,6 +119,7 @@ function PasswordForm({ me }: { me: Me }) {
 }
 
 export function AccountPage() {
+  const [welcome, setWelcome] = useState(false);
   const { data: me } = useMe();
   if (!me) return null;
   return (
@@ -126,7 +129,9 @@ export function AccountPage() {
         <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-2">
           <NameForm me={me} />
           <PasswordForm me={me} />
+          <DisplaySettings onReplayWelcome={() => setWelcome(true)} />
         </div>
+        <WelcomeDialog name={me.fullName} open={welcome} onClose={() => setWelcome(false)} />
       </PageBody>
     </>
   );

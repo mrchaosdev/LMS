@@ -1,13 +1,21 @@
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
+import { FirstWelcome } from "@/features/account/Welcome";
 import { LogoutButton } from "@/features/auth/LogoutButton";
+import { usePreferences } from "@/shared/lib/prefs";
 import { t, useLang } from "@/shared/i18n";
 import type { Me, Role } from "@/shared/lib/types";
 import { LangButton } from "./LangButton";
 import { NAV, owns, titleFor } from "./nav";
 import { RequireSession } from "./RequireSession";
 import { SkipLink } from "./SkipLink";
+
+/** Áp tùy chọn hiển thị ở các khung không có lời chào. */
+function Applied() {
+  usePreferences();
+  return null;
+}
 
 function Shell({ me }: { me: Me }) {
   const { pathname } = useLocation();
@@ -45,7 +53,7 @@ function Shell({ me }: { me: Me }) {
   return (
     <div className="min-h-dvh bg-surface">
       <SkipLink />
-      <header className="@container bg-ink text-paper print:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <header className="day @container bg-ink text-paper print:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
         <div className="mx-auto max-w-[1328px] px-4">
           <div className="flex min-h-14 items-center gap-x-3 py-1">
             <Link to="/" className="mr-auto py-2 font-bold max-sm:text-table">
@@ -97,6 +105,7 @@ function Shell({ me }: { me: Me }) {
         </>
       )}
       <ScrollRestoration />
+      <FirstWelcome name={me.fullName} learner={me.roles.every((r) => r.role === "learner")} />
     </div>
   );
 }
@@ -113,6 +122,7 @@ export function ExamLayout() {
     <RequireSession>
       {() => (
         <main id="main" className="exam min-h-dvh bg-surface px-4 py-6">
+          <Applied />
           <Outlet />
         </main>
       )}
@@ -127,6 +137,7 @@ export function LessonLayout() {
     <RequireSession>
       {() => (
         <main id="main" className="flex min-h-dvh flex-col bg-surface">
+          <Applied />
           <Outlet />
         </main>
       )}

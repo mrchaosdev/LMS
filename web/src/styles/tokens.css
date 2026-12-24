@@ -41,3 +41,75 @@
   --radius-dialog: 14px;
   --shadow-*: initial; --shadow-float: 0 8px 28px rgb(11 44 54 / 0.18);
 }
+
+/*
+ * Sáng và tối. Dùng biến thường, không dùng light-dark(): bản dựng đổi hàm đó thành
+ * giá trị tính sẵn ở :root, nên mảng giữ màu sáng sẽ không còn giữ được.
+ */
+:root {
+  --night-ink: #e8f2f0;
+  --night-muted: #a9c4c6;
+  --night-paper: #12262d;
+  --night-surface: #0a1a20;
+  --night-selected: #214a51;
+  --night-line: #2e4d54;
+  --night-control: #82a3a9;
+  --night-brand: #92d2dc;
+  --night-brand-strong: #bfe6ec;
+  --night-ok: #86d8aa;
+  --night-wait: #f2bb66;
+  --night-bad: #ff9d94;
+}
+/* Chỉ trên màn hình: bản in luôn dùng màu sáng. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-ink: var(--night-ink);
+    --color-muted: var(--night-muted);
+    --color-paper: var(--night-paper);
+    --color-surface: var(--night-surface);
+    --color-selected: var(--night-selected);
+    --color-line: var(--night-line);
+    --color-control: var(--night-control);
+    --color-brand: var(--night-brand);
+    --color-brand-strong: var(--night-brand-strong);
+    --color-ok: var(--night-ok);
+    --color-wait: var(--night-wait);
+    --color-bad: var(--night-bad);
+  }
+}
+@media screen {
+  :root[data-theme="dark"] {
+    --color-ink: var(--night-ink);
+    --color-muted: var(--night-muted);
+    --color-paper: var(--night-paper);
+    --color-surface: var(--night-surface);
+    --color-selected: var(--night-selected);
+    --color-line: var(--night-line);
+    --color-control: var(--night-control);
+    --color-brand: var(--night-brand);
+    --color-brand-strong: var(--night-brand-strong);
+    --color-ok: var(--night-ok);
+    --color-wait: var(--night-wait);
+    --color-bad: var(--night-bad);
+  }
+}
+/*
+ * Mảng màu đậm, mảng vàng cam, hình vẽ và tờ chứng chỉ giữ bảng màu sáng ở cả hai giao diện:
+ * chữ trên đó đã được chọn cho nền đó. `.day` dùng cho mảng nào muốn giữ như vậy.
+ * Nút đang khóa dùng nền của trang, không phải mảng màu.
+ */
+.day, .cover, .hero::after, svg,
+:is(.bg-brand, .bg-brand-strong, .bg-signal, .bg-safety, .bg-dusk, .bg-noon, .bg-sky):not(:disabled) {
+  --color-ink: #0b2c36;
+  --color-muted: #3d5b63;
+  --color-paper: #ffffff;
+  --color-surface: #eaf2f0;
+  --color-selected: #cfe1df;
+  --color-line: #c4d6d4;
+  --color-control: #5f7c82;
+  --color-brand: #17505e;
+  --color-brand-strong: #0b2c36;
+  --color-ok: #1a5f3c;
+  --color-wait: #7a4700;
+  --color-bad: #a8231b;
+}

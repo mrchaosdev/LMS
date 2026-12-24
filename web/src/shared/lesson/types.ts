@@ -9,7 +9,16 @@ export type Choice = { id: string; text: string; feedback?: string; best?: boole
 
 export type TextBlock = { id: string; type: "text"; data: { doc: RichDoc } };
 export type ImageBlock = { id: string; type: "image"; data: { assetId: string | null; alt: string; decorative?: boolean; caption: string } };
-export type VideoBlock = { id: string; type: "video"; data: { assetId: string | null; title: string; captionsId: string | null; transcript: string } };
+export type VideoCue = { id: string; at: number; prompt: string; multiple: boolean; options: QuizOption[]; explanation?: string };
+export type VideoBlock = {
+  id: string;
+  type: "video";
+  data: { assetId: string | null; title: string; captionsId: string | null; transcript: string; durationSeconds?: number | null; minPercent?: number | null; cues?: VideoCue[] };
+};
+/** Các đoạn là [từ, đến) tính bằng giây. */
+export type Range = [number, number];
+export type VideoProgress = { positionSeconds: number; watchedSeconds: number; ranges: Range[]; done: boolean };
+export type SaveProgress = (blockId: string, position: number, ranges: Range[], keepalive: boolean) => Promise<VideoProgress>;
 export type FileBlock = { id: string; type: "file"; data: { assetId: string | null; label: string } };
 export type QuizBlock = { id: string; type: "quiz"; data: { prompt: string; multiple: boolean; options: QuizOption[]; explanation?: string; mustPass: boolean } };
 export type ScenarioBlock = { id: string; type: "scenario"; data: { situation: string; question: string; choices: Choice[] } };

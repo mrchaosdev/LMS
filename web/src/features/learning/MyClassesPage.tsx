@@ -12,6 +12,7 @@ import { Meter } from "@/shared/ui/Meter";
 import { PageBody } from "@/shared/ui/PageBand";
 import { Pager } from "@/shared/ui/Pager";
 import { nextStep } from "./next";
+import { Recerts } from "./Recerts";
 import { useActive, useDetails } from "./queries";
 
 function Conditions({ detail }: { detail: MyEnrollmentDetail }) {
@@ -131,6 +132,7 @@ export function MyClassesPage() {
           </p>
         )}
         {error ? <ErrorState error={error} onRetry={retry} /> : null}
+        <Recerts />
         {!active.rows && !active.error && <Loading rows={4} />}
         {none && <EmptyState title={t("my.empty")} hint={t("my.emptyHint")} />}
         {active.total > 0 && (
