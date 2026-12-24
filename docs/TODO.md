@@ -9,7 +9,7 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 0.3 | Nhập gói, trình chạy, khôi phục | scorm | 0.1 | xong | |
 | 0.4 | Nối API scorm, dữ liệu mẫu, e2e, tải | main | 0.2, 0.3 | xong | |
 | 0.5 | Rà bảo mật | main | 0.4 | xong | Nâng 5 thư viện có lỗ hổng, xem SECURITY-REVIEW.md |
-| 1.0 | Ba hướng thiết kế, chọn, DIRECTION.md | ui-designer | | đang làm | Làm khi suất Code 2 trống |
+| 1.0 | Ba hướng thiết kế, chọn, DIRECTION.md | ui-designer | | xong | Tạm chọn A. Hiện trường theo ủy quyền, chờ người dùng xem lại |
 | 1.1 | API tài khoản, lớp, bằng chứng, chứng chỉ | main | GĐ0 | chờ | |
 | 1.2 | Đăng nhập, hai lớp, vai trò, nhật ký | api-rust | 1.1 | chờ | |
 | 1.3 | Khung ứng dụng, component chung | web-ui | 1.0, 1.1 | chờ | |
@@ -40,3 +40,5 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - iframe SCORM cần `allow-same-origin` vì bài học tìm API ở khung cha; chỉ bật khi origin nội dung khác origin ứng dụng.
 - Thư viện web cho GĐ1: `@base-ui/react` (hộp thoại, menu, không kèm giao diện), `lucide-react`, `@tanstack/react-table`, `@tanstack/react-query`, `react-router`, `gsap` + `@gsap/react`. GSAP dùng nhiều ở trang công khai, tiết chế ở trang làm việc, tắt khi `prefers-reduced-motion`.
 - Commit và push theo từng gói khi biên dịch sạch, không chờ hết giai đoạn. Commit chốt giai đoạn vẫn chỉ khi mọi mục ĐẠT.
+- Lộ trình trọn bộ theo yêu cầu người dùng: `docs/LO-TRINH.md`. Lớp tự học và chấm tự luận được đưa vào hợp đồng GĐ1.
+- Test GĐ0 lượt 1: 4/5 đạt. `0-scorm-resume` hỏng vì `psql` trên Windows đọc tệp theo WIN1252, chưa chạy tới phần SCORM. Sửa ở môi trường test, không đổi tiêu chí.

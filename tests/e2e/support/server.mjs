@@ -8,7 +8,8 @@ import { createServer } from "vite";
 
 export const DB = "lms_e2e";
 const root = resolve(import.meta.dirname, "../../..");
-const env = { ...process.env, PGDATABASE: DB };
+// Trên Windows psql mặc định đọc tệp theo WIN1252, làm hỏng tiếng Việt.
+const env = { ...process.env, PGDATABASE: DB, PGCLIENTENCODING: "UTF8" };
 const psql = (...a) => execFileSync("psql", ["-qX", "-v", "ON_ERROR_STOP=1", ...a], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
 const adm = (sql) => execFileSync("psql", ["-qX", "-d", "postgres", "-c", sql], { env, stdio: ["ignore", "ignore", "inherit"] });
 const shell = (cmd) => execFileSync(cmd, { cwd: root, shell: true, stdio: ["ignore", "ignore", "inherit"] });

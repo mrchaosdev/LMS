@@ -77,6 +77,8 @@ test("mở ở hai nơi thì bản cũ ngừng ghi", async ({ page, browser }) =
   await signIn(context, "e2e-learner");
   const [a, b] = [await context.newPage(), await context.newPage()];
   await a.goto(url);
+  // Chờ lần lưu đầu của trang a, để trang b chắc chắn mở sau và nhận số thứ tự mới hơn.
+  await expect(a.locator("#status")).toHaveText("saved");
   await b.goto(url);
   const next = (p: Page) => lesson(p).getByRole("button", { name: "Trang sau" });
   await next(b).click();
