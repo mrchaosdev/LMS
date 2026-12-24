@@ -32,8 +32,8 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 3.4 | Xuất gói SCORM 1.2 | scorm | gói trước | xong | Đã nối vào máy chủ |
 | 3.7 | Kho tệp, học bài tự soạn, câu hỏi, bài thi, điều kiện (máy chủ) | api-rust | 3.2 | xong | |
 | 3.8 | Màn hình của 3.7, duyệt, so hai bản | web-ui | 3.3 | xong | Đã bấm cả luồng trên API thật. Sửa khi nhận: lưu đề không nuốt phần sửa giữa chừng, giữ tiêu điểm bàn phím |
-| 3.5 | Ghép và kịch bản kiểm thử | main | gói trước | đang làm | |
-| 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | chờ | |
+| 3.5 | Ghép và kịch bản kiểm thử | main | gói trước | xong | |
+| 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | xong | Xem docs/SECURITY-REVIEW.md |
 | 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | chờ | |
 | 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | chờ | |
 | 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | chờ | |

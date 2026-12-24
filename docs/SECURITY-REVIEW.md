@@ -92,6 +92,7 @@ Rà bằng đọc mã. Kết quả chạy test xem `reports/GD3/`.
 | Bài chỉ gắn được tệp của chính khóa đó | Đạt. Kiểm ở máy chủ và trigger | `server/crates/store/src/lesson.rs:164` |
 | Đáp án không lộ khi học | Đạt. Bỏ đáp án, giải thích, phản hồi trước khi gửi; khối đọc không được thì bỏ hẳn | `server/crates/domain/src/play.rs:10` |
 | Chấm và hoàn thành bài | Đạt. Máy chủ tự kiểm từng câu, không nhận trạng thái từ trình duyệt | `server/crates/store/src/learning.rs:156` |
+| Hiện bài trên trình duyệt | Đạt. Dựng bằng React, không chèn HTML, liên kết lạ chỉ còn chữ | `web/src/shared/lesson/RichText.tsx:4` |
 | Gói SCORM xuất ra | Đạt. Mọi chữ được mã hóa, đuôi tệp theo loại thật, chỉ chủ khóa và quản trị tải, 30 lần mỗi 15 phút | `scorm/package/src/export.rs`, `server/crates/api/src/package.rs:27` |
 
 Đã sửa khi rà: gói xuất ghi tệp phụ đề thành `.bin` nên video mất phụ đề ở hệ thống khác. Có test giữ.

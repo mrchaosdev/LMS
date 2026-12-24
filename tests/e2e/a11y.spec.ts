@@ -3,7 +3,10 @@ import { signedIn } from "./support/app";
 
 const SAMPLE = "37000000-0000-4000-8000-000000000002";
 const COURSE = "/khoa-hoc/danh-gia-vien-noi-bo-iso-9001";
+const STUDIO = "/khoa/46100000-0000-4000-8000-000000000001";
+const DESK = `${STUDIO}/ban/46200000-0000-4000-8000-000000000001`;
 const SCREENS: [string, string[]][] = [
+  ["e2e-owner", ["/duyet", STUDIO, `${STUDIO}/cau-hoi`, DESK, `${DESK}?tab=bai-thi`, `${DESK}?tab=dieu-kien`, `${DESK}?tab=so-sanh`, `${DESK}?tab=kiem`]],
   ["", ["/", "/khoa-hoc", COURSE, `${COURSE}/dang-ky`, "/lich-khai-giang", "/doanh-nghiep?khoa=haccp-can-ban", "/tra-chung-chi", "/dang-nhap"]],
   ["e2e-giang-vien", ["/lop", `/lop/${SAMPLE}`, `/lop/${SAMPLE}?tab=diem-danh`, `/lop/${SAMPLE}?tab=thong-tin`]],
   ["e2e-quan-tri", ["/quan-tri/tong-quan", "/quan-tri", "/quan-tri/chung-chi", "/quan-tri/nhat-ky", "/dang-ky-hoc", "/danh-muc", "/danh-muc/31000000-0000-4000-8000-000000000001", `/lop/${SAMPLE}?tab=ghi-danh`]],
