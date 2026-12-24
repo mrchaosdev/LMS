@@ -32,8 +32,7 @@ export function WithdrawButton({ version }: { version: Version }) {
     onError: () => void client.invalidateQueries({ queryKey: versionKey(version.id) }),
   });
   return (
-    <div className="grid justify-items-start gap-2 lg:justify-items-end">
-      <p>{t("withdraw.hint")}</p>
+    <div className="flex flex-wrap items-center gap-2">
       <Button look="cta" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
         {t("withdraw.button")}
       </Button>

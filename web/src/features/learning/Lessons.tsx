@@ -18,7 +18,6 @@ function Row({ lesson, n, to }: { lesson: Lesson; n: number; to: string | undefi
           <span className="font-semibold">{lesson.title}</span>
         )}
         {!lesson.required && <span className="block text-table text-muted">{t("enr.optional")}</span>}
-        {!lesson.scorm && <span className="block text-table text-muted">{t("enr.offweb")}</span>}
       </span>
       <span className={`text-table ${done ? "text-ok" : lesson.status === "failed" ? "font-semibold text-bad" : "text-muted"}`}>
         {t(`lesson.${lesson.status}`)}
@@ -50,7 +49,7 @@ export function Lessons({ detail }: { detail: MyEnrollmentDetail }) {
                 {lessons
                   .filter((l) => l.chapter === chapter)
                   .map((l) => (
-                    <Row key={l.id} lesson={l} n={lessons.indexOf(l) + 1} to={l.scorm && !closed ? `/hoc/${detail.enrollmentId}/bai/${l.id}` : undefined} />
+                    <Row key={l.id} lesson={l} n={lessons.indexOf(l) + 1} to={!closed ? `/hoc/${detail.enrollmentId}/bai/${l.id}` : undefined} />
                   ))}
               </ol>
             </div>

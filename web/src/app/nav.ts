@@ -9,6 +9,7 @@ const registrations: Item = { to: "/dang-ky-hoc", label: "nav.registrations" };
 const orders: Item = { to: "/don", label: "nav.orders" };
 const organizations: Item = { to: "/doanh-nghiep-khach", label: "nav.organizations" };
 const courses: Item = { to: "/danh-muc", label: "nav.courses" };
+const reviews: Item = { to: "/duyet", label: "nav.reviews" };
 
 /** Chỉ là gợi ý đường đi. Quyền do máy chủ kiểm trên từng bản ghi. */
 export const NAV: Record<Role, Item[]> = {
@@ -19,7 +20,7 @@ export const NAV: Record<Role, Item[]> = {
   ],
   instructor: classes,
   coordinator: [...classes, registrations],
-  course_owner: [...classes, courses],
+  course_owner: [...classes, courses, reviews],
   employer: [orders],
   finance: [orders, organizations, registrations],
   admin: [
@@ -29,6 +30,7 @@ export const NAV: Record<Role, Item[]> = {
     registrations,
     { to: "/lop", label: "nav.classes" },
     courses,
+    reviews,
     { to: "/quan-tri", label: "nav.accounts" },
     { to: "/quan-tri/chung-chi", label: "nav.certificates" },
     { to: "/quan-tri/viec-loi", label: "nav.jobs" },

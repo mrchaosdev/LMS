@@ -46,23 +46,11 @@ function Withdraw({ detail, learner, onMoved, onClose }: Inner) {
 function Transfer({ detail, learner, onMoved, onClose }: Inner) {
   const refresh = useRefresh();
   const [target, setTarget] = useState("");
-  // Máy chủ chỉ nhận lớp cùng phiên bản khóa. Điều kiện gắn với phiên bản, nên cùng bộ mã điều kiện là cùng phiên bản.
-  const version = (c: ClassDetail) => c.criteria.map((x) => x.id).sort().join();
+  // Máy chủ chỉ nhận lớp cùng phiên bản khóa.
   const classes = useQuery({
     queryKey: ["classes", "transfer", detail.id],
-    queryFn: async ({ signal }) => {
-      // API chưa lọc theo khóa, nên đi hết các trang rồi lọc ở đây.
-      const all: ClassSummary[] = [];
-      for (let page = 1; page <= 10; page++) {
-        const found = await api<Page<ClassSummary>>(`/classes?page=${page}&pageSize=100`, { signal });
-        all.push(...found.items);
-        if (all.length >= found.total) break;
-      }
-      const today = todayInVietnam();
-      const likely = all.filter((c) => c.id !== detail.id && c.courseTitle === detail.courseTitle && !c.cancelled && c.endsOn >= today);
-      const full = await Promise.all(likely.map((c) => api<ClassDetail>(`/classes/${c.id}`, { signal })));
-      return full.filter((c) => version(c) === version(detail));
-    },
+    queryFn: ({ signal }) => api<Page<ClassSummary>>(`/classes?${new URLSearchParams({ versionId: detail.versionId, pageSize: "100" })}`, { signal }),
+    select: (page) => page.items.filter((c) => c.id !== detail.id && !c.cancelled && c.endsOn >= todayInVietnam()),
   });
   const open = classes.data ?? [];
   const chosen = open.find((c) => c.id === target);

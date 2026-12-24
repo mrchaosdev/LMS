@@ -63,9 +63,15 @@ function Loaded({ saver, ...p }: Props & { saver: LessonSaver }) {
           <div className="flex flex-wrap gap-2 lg:hidden">
             <Button onClick={p.onOutline}>{t("outline.title")}</Button>
             <Button onClick={p.onProps}>{t("editor.props")}</Button>
+            {/* Trên điện thoại không cần xem cỡ điện thoại: một nút đổi qua lại là đủ. */}
+            {editable && (
+              <Button className="md:hidden" aria-pressed={view !== "edit"} onClick={() => p.onView(view === "edit" ? "preview" : "edit")}>
+                {t(view === "edit" ? "editor.view.preview" : "editor.view.edit")}
+              </Button>
+            )}
           </div>
           {(editable || snap.status !== "clean") && <SaveLine saver={saver} snap={snap} />}
-          <div role="group" aria-label={t("editor.view")} className="flex flex-wrap rounded-field border border-control">
+          <div role="group" aria-label={t("editor.view")} className="ml-auto flex flex-wrap rounded-field border border-control max-md:hidden">
             {views.map((v) => (
               <button key={v} type="button" aria-pressed={view === v} className="min-h-11 rounded-field px-3 font-semibold aria-pressed:bg-ink aria-pressed:text-paper" onClick={() => p.onView(v)}>
                 {t(`editor.view.${v}`)}
@@ -86,7 +92,7 @@ function Loaded({ saver, ...p }: Props & { saver: LessonSaver }) {
                     ref={p.titleRef}
                     rows={1}
                     maxLength={200}
-                    className="title-page field-sizing-content w-full resize-none rounded-field border border-control bg-paper px-3 py-1"
+                    className="field-sizing-content w-full text-section font-bold resize-none rounded-field border border-control bg-paper px-3 py-1"
                     value={snap.content.title}
                     onChange={(e) => saver.change((c) => ({ ...c, title: e.target.value.replace(/\n/g, " ") }))}
                     onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
@@ -99,7 +105,7 @@ function Loaded({ saver, ...p }: Props & { saver: LessonSaver }) {
           </>
         )}
       </div>
-      {p.panel(<LessonPanel saver={saver} snap={snap} editable={editable} exportable={!p.version.can.review} />)}
+      {p.panel(<LessonPanel saver={saver} snap={snap} editable={editable} reviewing={p.version.can.review} />)}
     </>
   );
 }

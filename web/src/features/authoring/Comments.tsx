@@ -10,10 +10,10 @@ export function useComments(versionId: string) {
   return useQuery({ queryKey: commentsKey(versionId), queryFn: ({ signal }) => api<Page<ReviewComment>>(`/course-versions/${versionId}/comments?pageSize=100`, { signal }) });
 }
 
-type Props = { versionId: string; lessonId?: string; onOpen?: (lessonId: string) => void; banner?: boolean; onAll?: () => void };
+type Props = { versionId: string; lessonId?: string; onOpen?: (lessonId: string) => void };
 
-/** Góp ý của người duyệt. `banner` là dải đầu bàn soạn: lời nhắn chung chưa xử lý, còn lại xem ở thẻ kiểm. `lessonId` bỏ trống là mọi góp ý của bản. */
-export function Comments({ versionId, lessonId, onOpen, banner = false, onAll }: Props) {
+/** Góp ý của người duyệt. `lessonId` bỏ trống là mọi góp ý của bản. */
+export function Comments({ versionId, lessonId, onOpen }: Props) {
   const client = useQueryClient();
   const query = useComments(versionId);
   const resolve = useMutation({
@@ -21,22 +21,13 @@ export function Comments({ versionId, lessonId, onOpen, banner = false, onAll }:
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: commentsKey(versionId) }), client.invalidateQueries({ queryKey: ["version", versionId] })]),
   });
   if (!query.data) return query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null;
-  const items = query.data.items.filter((c) => (!lessonId || c.lessonId === lessonId) && !(banner && c.resolvedAt));
+  const items = query.data.items.filter((c) => (!lessonId || c.lessonId === lessonId));
   if (items.length === 0) return null;
-  // Góp ý của từng bài đã hiện cạnh bài, ở đầu bàn soạn chỉ cần lời nhắn chung.
-  const shown = banner ? items.filter((c) => c.lessonId === null) : items;
   // Chưa xử lý đứng trên.
-  const sorted = [...shown].sort((a, b) => Number(a.resolvedAt !== null) - Number(b.resolvedAt !== null));
+  const sorted = [...items].sort((a, b) => Number(a.resolvedAt !== null) - Number(b.resolvedAt !== null));
   return (
-    <section aria-label={t("comments.title")} className={`grid grid-cols-[minmax(0,1fr)] gap-2 ${banner ? "border-t-6 border-signal bg-paper p-3" : ""}`}>
-      {banner ? (
-        <div>
-          <h2 className="text-section font-bold">{t("comments.bannerTitle", { n: items.length })}</h2>
-          <p>{t("comments.bannerHint")}</p>
-        </div>
-      ) : (
-        <h3 className="font-bold">{t("comments.count", { n: items.filter((c) => !c.resolvedAt).length })}</h3>
-      )}
+    <section aria-label={t("comments.title")} className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h3 className="font-bold">{t("comments.count", { n: items.filter((c) => !c.resolvedAt).length })}</h3>
       {resolve.error && (
         <p role="alert" className="font-semibold text-bad">
           {errorText(resolve.error)}
@@ -61,11 +52,6 @@ export function Comments({ versionId, lessonId, onOpen, banner = false, onAll }:
           </li>
         ))}
       </ul>
-      {banner && shown.length < items.length && (
-        <Button className="justify-self-start" onClick={onAll}>
-          {t("comments.all", { n: items.length })}
-        </Button>
-      )}
     </section>
   );
 }

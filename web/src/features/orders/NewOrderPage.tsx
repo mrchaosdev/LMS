@@ -12,7 +12,7 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
 import { money } from "./common";
-import { useIsAdmin, useStaff } from "@/shared/lib/session";
+import { useStaff } from "@/shared/lib/session";
 import { RemotePicker } from "@/shared/ui/RemotePicker";
 
 type Choice = { id: string; title: string; note: string; over: boolean };
@@ -42,7 +42,6 @@ export function NewOrderPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const keyFor = useIdempotencyKey();
-  const admin = useIsAdmin();
   const wanted = params.get("doanhnghiep");
   const preset = useQuery({
     queryKey: ["organizations", "one", wanted],
@@ -120,19 +119,19 @@ export function NewOrderPage() {
             </Button>
           )}
           <RemotePicker<Choice>
-            key={admin ? "admin" : "catalog"}
+            key={staff ? "staff" : "catalog"}
             legend={t("orders.new.class")}
             search={t("orders.new.classSearch")}
-            path={admin ? "/classes" : "/catalog/classes"}
+            path={staff ? "/classes" : "/catalog/classes"}
             initial={from?.courseTitle}
-            adapt={admin ? fromClass : fromCatalog}
+            adapt={staff ? fromClass : fromCatalog}
             keep={(c) => !c.over}
             title={(c) => c.title}
             note={(c) => c.note}
             value={cls}
             onPick={setCls}
             error={fail("classId", !cls, t("orders.new.pickClass"))}
-            empty={t(admin ? "orders.new.noClass" : "orders.new.noCatalogClass")}
+            empty={t(staff ? "orders.new.noClass" : "orders.new.noCatalogClass")}
           />
           <fieldset className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:grid-cols-3">
             <legend className="mb-2 text-section font-bold">{t("orders.new.terms")}</legend>

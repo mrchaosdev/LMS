@@ -124,8 +124,7 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
             <SearchField label={t("cls.ev.search")} value={q} onSearch={(value) => list.setFilter({ q: value })} />
           </div>
           <div className="grid justify-items-start gap-1">
-            <ExportButton path={`/classes/${detail.id}/learners.xlsx`} params={{ state: filter ?? "" }} fileName={`${detail.code}.xlsx`} />
-            {q && <p className="text-table text-muted">{t("cls.ev.exportNoSearch")}</p>}
+            <ExportButton path={`/classes/${detail.id}/learners.xlsx`} params={{ state: filter ?? "", q }} fileName={`${detail.code}.xlsx`} />
           </div>
         </div>
         <p role="status" className={notice ? "mb-3 border-l-8 border-ok bg-paper p-3 font-semibold break-words" : "sr-only"}>

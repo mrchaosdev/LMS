@@ -19,12 +19,12 @@ export function RegistrationPanel({ row: r, canEnroll, canOrder, onDone }: Props
   const closed = r.status === "enrolled";
   const personal = r.company === null;
   const classes = useQuery({
-    queryKey: ["registrations", "classes", r.courseTitle],
-    queryFn: ({ signal }) => api<Page<ClassSummary>>(`/classes?${new URLSearchParams({ q: r.courseTitle, pageSize: "50" })}`, { signal }),
+    queryKey: ["registrations", "classes", r.courseId],
+    queryFn: ({ signal }) => api<Page<ClassSummary>>(`/classes?${new URLSearchParams({ courseId: r.courseId, pageSize: "100" })}`, { signal }),
     enabled: canEnroll && personal && !closed,
   });
   const today = new Date().toISOString().slice(0, 10);
-  const open = classes.data?.items.filter((c) => c.courseTitle === r.courseTitle && !c.cancelled && c.endsOn >= today && c.counts.enrolled + c.counts.reserved < c.capacity) ?? [];
+  const open = classes.data?.items.filter((c) => !c.cancelled && c.endsOn >= today && c.counts.enrolled + c.counts.reserved < c.capacity) ?? [];
   const chosen = open.some((c) => c.id === classId) ? classId : "";
 
   const after = (notice: string) => {

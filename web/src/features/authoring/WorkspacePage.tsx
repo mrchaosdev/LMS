@@ -135,9 +135,14 @@ export function WorkspacePage() {
         {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-section font-bold">{t("workspace.versions")}</h2>
-          <Link to={`/danh-muc/${course.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
-            {t("workspace.listing")}
-          </Link>
+          <div className="flex flex-wrap gap-x-4">
+            <Link to={`/khoa/${course.id}/cau-hoi`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+              {t("exam2.openBank")}
+            </Link>
+            <Link to={`/danh-muc/${course.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+              {t("workspace.listing")}
+            </Link>
+          </div>
         </div>
         <ol className="border-t-2 border-ink">
           {course.versions.map((v) => (

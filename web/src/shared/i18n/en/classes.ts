@@ -232,7 +232,6 @@ export const classes: Record<keyof typeof vi, string> = {
   "cls.cancel.done": "Class cancelled.",
   "cls.cancel.released": "Results were just released, so the class cannot be cancelled.",
   "cls.filter.withdrawn": "Withdrawn",
-  "cls.ev.exportNoSearch": "The file is not filtered by your search text, only by the selected group.",
   "cls.panel.withdrawn": "This learner has left the class. View only.",
   "cls.panel.cancelled": "The class is cancelled. View only.",
   "cls.out.start": "Withdraw",

@@ -22,7 +22,7 @@ export function nextStep(d: MyEnrollmentDetail): NextStep {
     return { urgent: 0, text: t("next.resume", { exam: open.title }), action: { to: `/thi/${open.openAttemptId}?ghidanh=${d.enrollmentId}`, label: t("next.resume.go") } };
 
   const lessons = orderedLessons(d);
-  const index = lessons.findIndex((l) => l.required && l.scorm && !lessonDone(l));
+  const index = lessons.findIndex((l) => l.required && !lessonDone(l));
   const lesson = lessons[index];
   if (lesson)
     return { urgent: 2, text: t("next.lesson", { n: index + 1, lesson: lesson.title }), action: { to: `${home}/bai/${lesson.id}`, label: t("next.lesson.go") } };

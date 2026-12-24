@@ -10,6 +10,7 @@ import { ErrorState } from "@/shared/ui/ErrorState";
 import { Loading } from "@/shared/ui/Loading";
 import { PageBody } from "@/shared/ui/PageBand";
 import { lessonDone, orderedLessons } from "./next";
+import { OwnLesson } from "./OwnLesson";
 import { enrollmentKey, useEnrollment } from "./queries";
 
 type Launch = { launchUrl: string; contentOrigin: string; state: ScormState | null };
@@ -91,19 +92,17 @@ export function LessonPage() {
   const index = lessons.findIndex((l) => l.id === lessonId);
   const lesson = lessons[index];
   const home = `/hoc/${enrollmentId}`;
-  if (!lesson?.scorm)
+  if (!lesson)
     return (
       <PageBody>
-        <p>{lesson ? t("enr.offweb") : t("lesson.missing")}</p>
+        <p>{t("lesson.missing")}</p>
         <Link to={home} className={buttonClass("primary", "justify-self-start")}>
           {t("lesson.back")}
         </Link>
       </PageBody>
     );
-  const playable = lessons.filter((l) => l.scorm);
-  const at = playable.indexOf(lesson);
-  const prev = playable[at - 1];
-  const next = playable[at + 1];
+  const prev = lessons[index - 1];
+  const next = lessons[index + 1];
   const done = lessons.filter(lessonDone).length;
 
   return (
@@ -125,12 +124,21 @@ export function LessonPage() {
               {t("lesson.prev")}
             </Link>
           )}
-          <Link to={next ? `${home}/bai/${next.id}` : home} className={lessonDone(lesson) ? buttonClass("cta", "max-sm:px-3") : "inline-flex min-h-11 items-center underline underline-offset-4"}>
+          <Link to={next ? `${home}/bai/${next.id}` : home} className={lessonDone(lesson) && lesson.scorm ? buttonClass("cta", "max-sm:px-3") : "inline-flex min-h-11 items-center underline underline-offset-4"}>
             {next ? t("lesson.next") : t("lesson.finish")}
           </Link>
         </nav>
       </header>
-      <Player key={lesson.id} enrollmentId={enrollmentId} lessonId={lesson.id} title={lesson.title} />
+      {lesson.scorm ? (
+        <Player key={lesson.id} enrollmentId={enrollmentId} lessonId={lesson.id} title={lesson.title} />
+      ) : (
+        <OwnLesson
+          key={lesson.id}
+          enrollmentId={enrollmentId}
+          lessonId={lesson.id}
+          next={{ to: next ? `${home}/bai/${next.id}` : home, label: next ? t("lesson.next") : t("lesson.finish") }}
+        />
+      )}
     </>
   );
 }

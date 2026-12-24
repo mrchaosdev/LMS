@@ -239,7 +239,6 @@ export const classes = {
   "cls.cancel.done": "Đã hủy lớp.",
   "cls.cancel.released": "Vừa có kết quả được công bố nên không hủy được lớp.",
   "cls.filter.withdrawn": "Đã rút",
-  "cls.ev.exportNoSearch": "File xuất không lọc theo chữ đang tìm, chỉ theo nhóm đang chọn.",
   "cls.panel.withdrawn": "Người này đã rút khỏi lớp. Chỉ xem.",
   "cls.panel.cancelled": "Lớp đã hủy. Chỉ xem.",
   "cls.out.start": "Rút khỏi lớp",

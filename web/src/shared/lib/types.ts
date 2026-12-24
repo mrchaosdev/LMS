@@ -19,7 +19,7 @@ export type CourseVersion = { id: string; courseCode: string; courseTitle: strin
 export type ClassCounts = { enrolled: number; ready: number; held: number; released: number; reserved: number };
 export type ClassSummary = {
   id: string; code: string; title: string; kind: ClassKind; accessDays: number | null; courseTitle: string;
-  startsOn: string; endsOn: string; capacity: number; myRoles: StaffRole[]; counts: ClassCounts; cancelled: boolean;
+  versionId: string; courseId: string; startsOn: string; endsOn: string; capacity: number; myRoles: StaffRole[]; counts: ClassCounts; cancelled: boolean;
 };
 export type Criterion = { id: string; position: number; label: string; kind: CriterionKind; required: boolean };
 export type ClassSession = { id: string; startsAt: string; endsAt: string; venue: string | null; joinUrl: string | null };

@@ -3,6 +3,7 @@ import { t } from "@/shared/i18n";
 import { ExportButton } from "@/shared/ui/ExportButton";
 import { Field } from "@/shared/ui/Field";
 import { Comments } from "./Comments";
+import { CommentForm } from "./ReviewPanel";
 import type { LessonSaver, Snapshot } from "./saver";
 
 function Minutes({ value, onChange }: { value: number | null; onChange: (n: number | null) => void }) {
@@ -29,9 +30,9 @@ function Minutes({ value, onChange }: { value: number | null; onChange: (n: numb
 }
 
 /** Thuộc tính của bài đang mở và góp ý dành cho nó. */
-type Props = { saver: LessonSaver; snap: Snapshot; editable: boolean; exportable: boolean };
+type Props = { saver: LessonSaver; snap: Snapshot; editable: boolean; reviewing: boolean };
 
-export function LessonPanel({ saver, snap, editable, exportable }: Props) {
+export function LessonPanel({ saver, snap, editable, reviewing }: Props) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {editable && (
@@ -47,8 +48,9 @@ export function LessonPanel({ saver, snap, editable, exportable }: Props) {
         </>
       )}
       {/* Gói lấy từ bản đã lưu trên máy chủ, nên đợi lưu xong. Bài SCORM thì không xuất lại. */}
-      {exportable && !snap.lesson.scorm && snap.status === "clean" && <ExportButton path={`/lessons/${snap.lesson.id}/scorm.zip`} fileName="bai.zip" label={t("scorm.downloadLesson")} />}
+      {!reviewing && !snap.lesson.scorm && snap.status === "clean" && <ExportButton path={`/lessons/${snap.lesson.id}/scorm.zip`} fileName="bai.zip" label={t("scorm.downloadLesson")} />}
       <Comments versionId={snap.lesson.versionId} lessonId={snap.lesson.id} />
+      {reviewing && <CommentForm key={snap.lesson.id} versionId={snap.lesson.versionId} lessonId={snap.lesson.id} />}
     </div>
   );
 }

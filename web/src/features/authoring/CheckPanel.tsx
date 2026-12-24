@@ -9,6 +9,7 @@ import { ExportButton } from "@/shared/ui/ExportButton";
 import { Loading } from "@/shared/ui/Loading";
 import { TextArea } from "@/shared/ui/TextArea";
 import { Comments } from "./Comments";
+import { CommentForm, ReviewPanel } from "./ReviewPanel";
 import { anyUnsaved, flushAll, lessonKey } from "./store";
 import { versionKey, type LessonDraft, type Problem, type Version } from "./types";
 
@@ -48,7 +49,13 @@ function SubmitDialog({ version, onClose }: { version: Version; onClose: () => v
 }
 
 /** Chỗ còn thiếu trước khi gửi duyệt. Bấm vào là tới đúng bài và khối. */
-export function CheckPanel({ version, onJump }: { version: Version; onJump: (lessonId: string, blockId: string | null) => void }) {
+type Props = { version: Version; onJump: (lessonId: string, blockId: string | null) => void; onTab: (tab: "bai-thi" | "dieu-kien", examId?: string) => void };
+
+/** Mã thiếu sửa được ở thẻ nào. */
+const tabFor = (code: string) =>
+  ["no_criteria", "criterion_exam_missing", "exam_not_used"].includes(code) ? "dieu-kien" : code.startsWith("exam_") ? "bai-thi" : null;
+
+export function CheckPanel({ version, onJump, onTab }: Props) {
   const [sending, setSending] = useState(false);
   const check = useQuery({
     queryKey: ["check", version.id],
@@ -100,8 +107,15 @@ export function CheckPanel({ version, onJump }: { version: Version; onJump: (les
                           </button>
                         ) : (
                           <div className="bg-paper px-3 py-2">
-                            <p>{what}</p>
-                            {p.code !== "no_lessons" && <p className="text-table text-muted">{t("check.notHere")}</p>}
+                            <p>
+                              {p.examId && <b>{version.exams.find((e) => e.id === p.examId)?.title}: </b>}
+                              {what}
+                            </p>
+                            {tabFor(p.code) && (
+                              <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={() => onTab(tabFor(p.code)!, p.examId ?? undefined)}>
+                                {t(tabFor(p.code) === "bai-thi" ? "check.goExam" : "check.goCriteria")}
+                              </button>
+                            )}
                           </div>
                         )}
                       </li>
@@ -128,7 +142,8 @@ export function CheckPanel({ version, onJump }: { version: Version; onJump: (les
           )}
         </section>
       )}
-      {!version.can.edit && (
+      {version.can.review && <ReviewPanel version={version} />}
+      {!version.can.edit && !version.can.review && (
         <section className="grid gap-1">
           <h2 className="text-section font-bold">{t(`version.status.${version.status}`)}</h2>
           {version.submittedBy && version.submittedAt && <p>{t("submit.by", { name: version.submittedBy, time: formatTime(version.submittedAt) })}</p>}
@@ -142,6 +157,7 @@ export function CheckPanel({ version, onJump }: { version: Version; onJump: (les
         </div>
       )}
       <Comments versionId={version.id} onOpen={(id) => onJump(id, null)} />
+      {version.can.review && <CommentForm versionId={version.id} />}
       {sending && <SubmitDialog version={version} onClose={() => setSending(false)} />}
     </div>
   );
