@@ -9,7 +9,9 @@
   "GD1": [
     {"id": "1-access", "kind": "cargo", "name": "Không xem được dữ liệu người khác", "run": "cargo test -p lms-api --test access"},
     {"id": "1-class", "kind": "cmd", "name": "Lớp 24 người từ ghi danh đến chứng chỉ, giữ lại người thiếu", "run": "npx playwright test tests/e2e/class.spec.ts"},
-    {"id": "1-a11y", "kind": "cmd", "name": "Bàn phím, 360px, chữ 200%", "run": "npx playwright test tests/e2e/a11y.spec.ts"}
+    {"id": "1-a11y", "kind": "cmd", "name": "Bàn phím, 360px, chữ 200%", "run": "npx playwright test tests/e2e/a11y.spec.ts"},
+    {"id": "1-api", "kind": "cargo", "name": "Mọi test của máy chủ: phân trang, công bố, danh mục, đăng ký, quản trị", "run": "cargo test -p lms-api"},
+    {"id": "1-catalog", "kind": "cmd", "name": "Tìm khóa, đăng ký giữ chỗ, ghi danh từ đăng ký, gỡ khỏi danh mục", "run": "npx playwright test tests/e2e/catalog.spec.ts"}
   ],
   "GD2": [
     {"id": "2-last-seat", "kind": "cargo", "name": "Hai người gán chỗ cuối, chỉ một người được", "run": "cargo test -p lms-api --test seats"},

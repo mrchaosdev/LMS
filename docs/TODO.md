@@ -14,11 +14,11 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 1.2 | Đăng nhập, hai lớp, vai trò, nhật ký | api-rust | 1.1 | xong | |
 | 1.3 | Khung ứng dụng, component chung | web-ui | 1.0, 1.1 | xong | |
 | 1.4 | Lớp, điểm danh, bằng chứng, công bố, chứng chỉ | api-rust | 1.2 | xong | |
-| 1.5 | Màn hình Lớp học, Làm bài thi | web-ui | 1.3 | đang làm | |
-| 1.8 | Máy chủ danh mục, đăng ký giữ chỗ | api-rust | 1.4 | đang làm | |
-| 1.9 | Trang công khai và quản lý danh mục, đăng ký | main | 1.8 | đang làm | Dựng lại trang chủ quanh việc tìm khóa |
-| 1.6 | Ghép, dữ liệu mẫu, e2e | main | 1.4, 1.5 | chờ | |
-| 1.7 | Rà phân quyền, chấm điểm | main | 1.6 | chờ | |
+| 1.5 | Màn hình Lớp học, Làm bài thi | web-ui | 1.3 | xong | |
+| 1.8 | Máy chủ danh mục, đăng ký giữ chỗ | api-rust | 1.4 | xong | |
+| 1.9 | Trang công khai và quản lý danh mục, đăng ký | main | 1.8 | xong | Dựng lại trang chủ quanh việc tìm khóa |
+| 1.6 | Ghép, dữ liệu mẫu, e2e | main | 1.4, 1.5 | xong | |
+| 1.7 | Rà phân quyền, chấm điểm | main | 1.6 | xong | |
 | 2.1 | API đơn, chỗ, lời mời, báo cáo | main | GĐ1 | chờ | |
 | 2.2 | Cấp chỗ, Excel, thay người, báo cáo | api-rust | 2.1 | chờ | |
 | 2.3 | Màn hình Đơn đào tạo | web-ui | 2.1 | chờ | |

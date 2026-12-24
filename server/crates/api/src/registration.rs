@@ -22,6 +22,8 @@ use crate::{
 };
 
 const SUBMIT: Rule = Rule::per_15_minutes("registration", 5);
+/// Theo email nhận thư, để không ai mượn máy chủ gửi thư dồn dập cho người khác.
+const SUBMIT_EMAIL: Rule = Rule::per_15_minutes("registration_email", 5);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -102,6 +104,7 @@ pub async fn create(
     let new = check(input, reference(&state.config.secret_key, key)?)?;
     // Máy gửi rác điền ô ẩn: trả lời như thật nhưng không ghi gì.
     if !trap {
+        limit::take(&state.pool, SUBMIT_EMAIL, &new.email).await?;
         registration::create(&state.pool, &new).await?;
     }
     Ok((StatusCode::CREATED, Json(json!({ "reference": new.reference }))))
