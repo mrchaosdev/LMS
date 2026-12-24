@@ -515,6 +515,19 @@ paths:
         "200": { description: Lớp, content: { application/json: { schema: { $ref: "#/components/schemas/ClassDetail" } } } }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: updateClass
+      summary: Sửa tên, sĩ số, ngày, giảng viên. Điều phối viên của lớp hoặc quản trị
+      description: Trường `version` khác bản hiện tại trả 409 `conflict`. Sĩ số nhỏ hơn số đã ghi danh trả 422. Lớp đã hủy trả 409.
+      parameters: [{ $ref: "#/components/parameters/classId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClassUpdate" } } } }
+      responses:
+        "200": { description: Lớp, content: { application/json: { schema: { $ref: "#/components/schemas/ClassDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /classes/{classId}/learners:
     get:
       operationId: listLearners
@@ -524,7 +537,7 @@ paths:
         - { $ref: "#/components/parameters/page" }
         - { $ref: "#/components/parameters/pageSize" }
         - { $ref: "#/components/parameters/q" }
-        - { name: state, in: query, schema: { enum: [ready, held, released] }, description: Bỏ trống là tất cả }
+        - { name: state, in: query, schema: { enum: [ready, held, released, withdrawn] }, description: Bỏ trống là mọi người chưa rút }
       responses:
         "200":
           description: Một trang, xếp theo họ tên
@@ -987,6 +1000,441 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /orders:
+    post:
+      operationId: createOrder
+      summary: Tạo đơn cho doanh nghiệp, sinh đủ số chỗ. Quản trị hoặc tài chính
+      description: |
+        Đơn mới ở trạng thái `quoted`. Chỗ của đơn còn mở được giữ trong sĩ số lớp; không đủ thì trả 409 `class_full`.
+        `registrationId` là đăng ký của công ty cùng khóa học, chưa có đơn; đăng ký đó được nối với đơn. Đã có đơn trả 409 `conflict`.
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrderInput" } } } }
+      responses:
+        "201": { description: Đơn, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    get:
+      operationId: listOrders
+      summary: Đơn của những doanh nghiệp mà người gọi là đại diện. Quản trị và tài chính thấy mọi đơn
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [quoted, confirmed, paid, cancelled, refunded] } }, { name: organizationId, in: query, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: Một trang, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Order" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+  /orders/{orderId}:
+    put:
+      operationId: updateOrder
+      summary: Đổi hạn đơn. Mua thêm chỗ bằng đơn mới. Quản trị hoặc tài chính
+      parameters: [{ $ref: "#/components/parameters/orderId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [expiresOn, reason], properties: { expiresOn: { type: string, format: date }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Đơn, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    get:
+      operationId: getOrder
+      summary: Một đơn và số chỗ theo bốn trạng thái
+      parameters: [{ $ref: "#/components/parameters/orderId" }]
+      responses:
+        "200": { description: Đơn, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /orders/{orderId}/seats:
+    get:
+      operationId: listSeats
+      summary: Các chỗ của đơn, theo thứ tự chỗ
+      parameters:
+        - { $ref: "#/components/parameters/orderId" }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/q" }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/SeatState" } }
+      responses:
+        "200":
+          description: Một trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Seat" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: assignSeats
+      summary: Gán người vào chỗ trống và gửi thư mời. Được tất cả hoặc không ai
+      description: |
+        Bắt buộc `Idempotency-Key`; gửi lại cùng khóa cùng nội dung trả kết quả cũ, khác nội dung trả 409 `conflict`.
+        Không đủ chỗ trả 409 `not_enough_seats`. Email trùng trong danh sách hoặc đã có trong đơn trả 422, `fields` có khóa `people.<vị trí>`.
+        Đơn chưa xác nhận, đã hủy hoặc quá hạn trả 409 `order_closed`.
+      parameters:
+        - { $ref: "#/components/parameters/orderId" }
+        - { $ref: "#/components/parameters/idempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [people]
+              properties: { people: { type: array, minItems: 1, maxItems: 5000, items: { $ref: "#/components/schemas/Person" } } }
+      responses:
+        "200": { description: Đã gán, content: { application/json: { schema: { type: object, required: [assigned], properties: { assigned: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /orders/{orderId}/import-preview:
+    post:
+      operationId: previewImport
+      summary: Đọc file Excel và báo lỗi theo dòng. Không ghi gì
+      description: |
+        Tối đa 5 MB và 5.000 dòng. Dòng đầu là tiêu đề, phải có cột "Email" và "Họ tên". Lỗi cả file trả 422 `file_rejected`, `title` nêu lý do.
+        Người dùng xem xong thì trình duyệt gọi `assignSeats` với những dòng đúng.
+      parameters: [{ $ref: "#/components/parameters/orderId" }]
+      requestBody:
+        required: true
+        content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } }
+      responses:
+        "200": { description: Bản xem trước, content: { application/json: { schema: { $ref: "#/components/schemas/ImportPreview" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /orders/{orderId}/report.xlsx:
+    get:
+      operationId: orderReport
+      summary: Báo cáo Excel. Kết quả chỉ có khi đã công bố
+      parameters: [{ $ref: "#/components/parameters/orderId" }]
+      responses:
+        "200": { description: File, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /seats/{seatId}/assignee:
+    parameters: [{ $ref: "#/components/parameters/seatId" }]
+    put:
+      operationId: replaceAssignee
+      summary: Thay người khi chưa bắt đầu học. Hủy thư mời cũ, gửi thư mới, ghi nhật ký
+      description: Cùng người như hiện tại thì không gửi thư nữa. Đã học trả 409 `seat_in_use`. Chỗ trống trả 409 `conflict`.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Person" } } } }
+      responses:
+        "200": { description: Chỗ sau khi đổi, content: { application/json: { schema: { $ref: "#/components/schemas/Seat" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: releaseSeat
+      summary: Thu lại chỗ khi chưa bắt đầu học. Hủy thư mời. Chỗ đã trống vẫn trả 200
+      responses:
+        "200": { description: Chỗ đã trống, content: { application/json: { schema: { $ref: "#/components/schemas/Seat" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /seats/{seatId}/invitation:
+    parameters: [{ $ref: "#/components/parameters/seatId" }]
+    post:
+      operationId: resendInvitation
+      summary: Gửi lại thư mời. Thư cũ mất hiệu lực. Quá 3 lần mỗi giờ cho một chỗ trả 429
+      responses:
+        "202": { description: Đã xếp hàng gửi }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /invitations/lookup:
+    post:
+      operationId: lookupInvitation
+      summary: Xem thư mời trước khi nhận. Token nằm trong thân để không vào log truy cập
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [token], properties: { token: { type: string, maxLength: 128 } } } } } }
+      responses:
+        "200":
+          description: Thư mời còn hiệu lực
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fullName, email, organizationName, classTitle, startsOn, needsPassword]
+                properties:
+                  fullName: { type: string }
+                  email: { type: string }
+                  organizationName: { type: string }
+                  classTitle: { type: string }
+                  startsOn: { type: string, format: date }
+                  needsPassword: { type: boolean, description: true khi tài khoản chưa có mật khẩu }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Nhận chỗ. Tạo ghi danh, đổi chỗ sang đang học. Sau đó người học đăng nhập
+      description: Hết hạn, đã hủy hoặc đã dùng đều trả 404. `password` bắt buộc khi `needsPassword`, và bị bỏ qua khi tài khoản đã có mật khẩu.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties: { token: { type: string, maxLength: 128 }, password: { type: string, minLength: 12, maxLength: 128 } }
+      responses:
+        "204": { description: Đã nhận }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /auth/password:
+    put:
+      operationId: changePassword
+      summary: Đổi mật khẩu khi đang đăng nhập. Xóa mọi phiên khác, giữ phiên này
+      description: Sai mật khẩu hiện tại trả 422 với `fields.current`.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [current, next], properties: { current: { type: string, maxLength: 128 }, next: { type: string, minLength: 12, maxLength: 128 } } } } } }
+      responses:
+        "204": { description: Đã đổi }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /me/profile:
+    put:
+      operationId: updateProfile
+      summary: Sửa họ tên của mình. Đã có chứng chỉ thì trả 409, phải nhờ quản trị đổi
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [fullName], properties: { fullName: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      responses:
+        "200": { description: Đã sửa, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/users/{userId}/profile:
+    put:
+      operationId: adminUpdateProfile
+      summary: Quản trị sửa họ tên và email. Ghi nhật ký
+      description: Đổi email thì xóa mọi phiên. Chứng chỉ đã cấp giữ nguyên tên lúc cấp.
+      parameters: [{ $ref: "#/components/parameters/userId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [fullName, email, reason], properties: { fullName: { type: string, minLength: 1, maxLength: 200 }, email: { type: string, maxLength: 254 }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Đã sửa, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/users.xlsx:
+    get:
+      operationId: exportUsers
+      summary: Xuất tài khoản theo đúng bộ lọc của listUsers. Ghi nhật ký
+      description: Quá 50.000 dòng trả 422, `title` nêu cách thu hẹp. Áp dụng cho mọi API xuất.
+      parameters: [{ $ref: "#/components/parameters/q" }, { name: role, in: query, schema: { type: string } }, { name: status, in: query, schema: { enum: [active, disabled] } }]
+      responses:
+        "200": { description: File Excel, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/audit.xlsx:
+    get:
+      operationId: exportAudit
+      summary: Xuất nhật ký theo bộ lọc của listAudit. Ghi nhật ký
+      parameters: [{ $ref: "#/components/parameters/q" }, { name: action, in: query, schema: { type: string } }, { name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }]
+      responses:
+        "200": { description: File Excel, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/certificates.xlsx:
+    get:
+      operationId: exportCertificates
+      summary: Xuất chứng chỉ theo bộ lọc của listCertificates. Ghi nhật ký
+      parameters: [{ $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [valid, withdrawn, replaced] } }]
+      responses:
+        "200": { description: File Excel, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /classes/{classId}/learners.xlsx:
+    get:
+      operationId: exportLearners
+      summary: Bảng bằng chứng của lớp ra Excel. Người thuộc lớp và quản trị
+      parameters: [{ $ref: "#/components/parameters/classId" }, { name: state, in: query, schema: { enum: [ready, held, released, withdrawn] } }]
+      responses:
+        "200": { description: File Excel, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /classes/{classId}/sessions:
+    post:
+      operationId: addSession
+      summary: Thêm buổi học
+      parameters: [{ $ref: "#/components/parameters/classId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionInput" } } } }
+      responses:
+        "201": { description: Buổi, content: { application/json: { schema: { $ref: "#/components/schemas/ClassSession" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /classes/{classId}/sessions/{sessionId}:
+    put:
+      operationId: updateSession
+      summary: Đổi giờ, nơi học hoặc link. Gửi thư báo cả lớp khi giờ hoặc nơi đổi
+      parameters: [{ $ref: "#/components/parameters/classId" }, { $ref: "#/components/parameters/sessionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionInput" } } } }
+      responses:
+        "200": { description: Buổi, content: { application/json: { schema: { $ref: "#/components/schemas/ClassSession" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: cancelSession
+      summary: Hủy buổi chưa điểm danh. Gửi thư báo. Đã điểm danh trả 409
+      parameters: [{ $ref: "#/components/parameters/classId" }, { $ref: "#/components/parameters/sessionId" }]
+      responses:
+        "204": { description: Đã hủy }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /classes/{classId}/cancel:
+    post:
+      operationId: cancelClass
+      summary: Hủy lớp. Gửi thư báo mọi học viên. Đã công bố ai thì trả 409
+      description: Chỗ của doanh nghiệp quay về chưa giao. Lớp đã hủy không ghi danh, học, thi hay công bố được.
+      parameters: [{ $ref: "#/components/parameters/classId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Lớp, content: { application/json: { schema: { $ref: "#/components/schemas/ClassDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/withdrawal:
+    post:
+      operationId: withdrawEnrollment
+      summary: Rút học viên khỏi lớp, giữ lịch sử, trả lại chỗ của doanh nghiệp. Đã công bố trả 409
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "204": { description: Đã rút }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/transfer:
+    post:
+      operationId: transferEnrollment
+      summary: Chuyển sang lớp khác cùng phiên bản khóa
+      description: Lớp mới đủ người trả 409 `class_full`. Bằng chứng bài học, thực hành và bài thi được chép sang kèm người ghi và thời điểm gốc; chuyên cần tính lại.
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [classId, reason], properties: { classId: { type: string, format: uuid }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Ghi danh ở lớp mới, content: { application/json: { schema: { type: object, additionalProperties: false, required: [enrollmentId], properties: { enrollmentId: { type: string, format: uuid } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /organizations:
+    get:
+      operationId: listOrganizations
+      summary: Doanh nghiệp. Quản trị và tài chính thấy hết, người khác chỉ thấy nơi mình đại diện
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [active, inactive] } }]
+      responses:
+        "200": { description: Một trang, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/Organization" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createOrganization
+      summary: Tạo doanh nghiệp. Quản trị hoặc tài chính. Trùng mã số thuế trả 409
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationInput" } } } }
+      responses:
+        "201": { description: Doanh nghiệp, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /organizations/{organizationId}:
+    get:
+      operationId: getOrganization
+      summary: Một doanh nghiệp và người đại diện
+      parameters: [{ $ref: "#/components/parameters/organizationId" }]
+      responses:
+        "200": { description: Doanh nghiệp, content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: updateOrganization
+      summary: Sửa thông tin, ngừng hoặc mở lại. Quản trị hoặc tài chính
+      description: Ngừng thì đại diện không gán chỗ mới được; học viên đang học không bị ảnh hưởng.
+      parameters: [{ $ref: "#/components/parameters/organizationId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationUpdate" } } } }
+      responses:
+        "200": { description: Doanh nghiệp, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /organizations/{organizationId}/representatives:
+    put:
+      operationId: setRepresentatives
+      summary: Đặt người đại diện theo email. Người mới được gửi thư đặt mật khẩu. Chỉ quản trị
+      parameters: [{ $ref: "#/components/parameters/organizationId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [people], properties: { people: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Person" } } } } } } }
+      responses:
+        "200": { description: Doanh nghiệp, content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /orders/{orderId}/status:
+    put:
+      operationId: setOrderStatus
+      summary: Xác nhận hoặc hủy đơn bằng tay. Quản trị hoặc tài chính
+      description: Hủy thì mọi thư mời hết hiệu lực. Còn người đang học hoặc đã xong trả 409.
+      parameters: [{ $ref: "#/components/parameters/orderId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [status, reason], properties: { status: { enum: [confirmed, cancelled] }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: Đơn, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: __Host-lms }
@@ -1003,6 +1451,10 @@ components:
     registrationId: { name: registrationId, in: path, required: true, schema: { type: string, format: uuid } }
     courseId: { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
     idempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+    orderId: { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    seatId: { name: seatId, in: path, required: true, schema: { type: string, format: uuid } }
+    organizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    sessionId: { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Problem:
       description: Lỗi
@@ -1014,7 +1466,7 @@ components:
       properties:
         code:
           type: string
-          enum: [unauthenticated, forbidden, not_found, invalid, attempt_closed, deadline_passed, no_attempts_left, package_rejected, bad_credentials, mfa_required, rate_limited, class_full, already_released, enrollment_expired, conflict, unavailable, internal]
+          enum: [unauthenticated, forbidden, not_found, invalid, attempt_closed, deadline_passed, no_attempts_left, package_rejected, bad_credentials, mfa_required, rate_limited, class_full, already_released, enrollment_expired, not_enough_seats, order_closed, seat_in_use, file_rejected, class_cancelled, conflict, unavailable, internal]
         status: { type: integer }
         title: { type: string, description: Câu tiếng Việt an toàn để hiển thị }
         fields: { type: object, additionalProperties: { type: string } }
@@ -1182,15 +1634,16 @@ components:
         detail: { type: object }
     ClassCounts:
       type: object
-      description: ready + held + released = enrolled
-      required: [enrolled, ready, held, released]
-      properties: { enrolled: { type: integer }, ready: { type: integer }, held: { type: integer }, released: { type: integer } }
+      description: ready + held + released = enrolled, không tính người đã rút. reserved là chỗ doanh nghiệp đã mua mà chưa có người học; enrolled + reserved không vượt sĩ số
+      required: [enrolled, ready, held, released, reserved]
+      properties: { reserved: { type: integer }, enrolled: { type: integer }, ready: { type: integer }, held: { type: integer }, released: { type: integer } }
     ClassSummary:
       type: object
-      required: [id, code, title, kind, accessDays, courseTitle, startsOn, endsOn, capacity, myRoles, counts]
+      required: [id, code, title, kind, accessDays, courseTitle, startsOn, endsOn, capacity, myRoles, counts, cancelled]
       properties:
         kind: { enum: [scheduled, self_paced], description: Với self_paced thì startsOn và endsOn là thời gian nhận ghi danh }
         accessDays: { type: [integer, "null"] }
+        cancelled: { type: boolean }
         id: { type: string, format: uuid }
         code: { type: string }
         title: { type: string }
@@ -1204,11 +1657,14 @@ components:
       allOf:
         - { $ref: "#/components/schemas/ClassSummary" }
         - type: object
-          required: [criteria, sessions, staff]
+          required: [criteria, sessions, staff, version, cancelledAt, cancelReason]
           properties:
+            version: { type: integer }
+            cancelledAt: { type: [string, "null"], format: date-time }
+            cancelReason: { type: [string, "null"] }
             criteria: { type: array, items: { $ref: "#/components/schemas/Criterion" } }
             sessions: { type: array, items: { $ref: "#/components/schemas/ClassSession" } }
-            staff: { type: array, items: { type: object, required: [fullName, role], properties: { fullName: { type: string }, role: { enum: [instructor, coordinator] } } } }
+            staff: { type: array, items: { type: object, required: [fullName, email, role], properties: { fullName: { type: string }, email: { type: string }, role: { enum: [instructor, coordinator] } } } }
     ClassInput:
       type: object
       additionalProperties: false
@@ -1266,7 +1722,7 @@ components:
         fullName: { type: string }
         email: { type: string }
         organizationName: { type: [string, "null"] }
-        state: { enum: [ready, held, released] }
+        state: { enum: [ready, held, released, withdrawn] }
         evidence: { type: array, description: Đủ mọi điều kiện, items: { $ref: "#/components/schemas/EvidenceCell" } }
         certificateCode: { type: [string, "null"] }
     EvidenceEntry:
@@ -1436,7 +1892,7 @@ components:
         website: { type: string, maxLength: 200, description: Bẫy máy gửi rác. Có giá trị thì vẫn trả 201 nhưng không ghi }
     Registration:
       type: object
-      required: [id, reference, version, courseId, courseTitle, classId, classCode, fullName, email, phone, company, seats, note, status, staffNote, handledBy, createdAt]
+      required: [id, reference, version, courseId, courseTitle, classId, classCode, fullName, email, phone, company, seats, note, status, staffNote, handledBy, orderId, orderNumber, createdAt]
       properties:
         id: { type: string, format: uuid }
         reference: { type: string }
@@ -1454,6 +1910,8 @@ components:
         status: { $ref: "#/components/schemas/RegistrationStatus" }
         staffNote: { type: string }
         handledBy: { type: [string, "null"] }
+        orderId: { type: [string, "null"], format: uuid }
+        orderNumber: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
     CourseAdmin:
       type: object
@@ -1507,3 +1965,119 @@ components:
         hours: { type: [integer, "null"] }
         priceVnd: { type: [integer, "null"] }
         validityMonths: { type: [integer, "null"] }
+    SeatState: { enum: [unassigned, invited, learning, completed] }
+    Person:
+      type: object
+      additionalProperties: false
+      required: [email, fullName]
+      properties: { email: { type: string, maxLength: 254 }, fullName: { type: string, minLength: 1, maxLength: 200 } }
+    Order:
+      type: object
+      required: [id, number, organizationId, organizationName, classId, classCode, classTitle, unitPriceVnd, createdAt, startsOn, endsOn, status, seatsTotal, seats, expiresOn, open]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        organizationId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        classCode: { type: string }
+        unitPriceVnd: { type: integer }
+        createdAt: { type: string, format: date-time }
+        organizationName: { type: string }
+        classTitle: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        status: { enum: [quoted, confirmed, paid, cancelled, refunded] }
+        seatsTotal: { type: integer }
+        seats:
+          type: object
+          description: Bốn số cộng lại đúng bằng seatsTotal
+          required: [unassigned, invited, learning, completed]
+          properties: { unassigned: { type: integer }, invited: { type: integer }, learning: { type: integer }, completed: { type: integer } }
+        expiresOn: { type: string, format: date }
+        open: { type: boolean, description: Còn gán và đổi người được }
+    Seat:
+      type: object
+      required: [id, position, state, email, fullName, passed, certificateCode]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        state: { $ref: "#/components/schemas/SeatState" }
+        email: { type: [string, "null"] }
+        fullName: { type: [string, "null"] }
+        passed: { type: [boolean, "null"], description: Chỉ có khi đã công bố }
+        certificateCode: { type: [string, "null"] }
+    ImportPreview:
+      type: object
+      required: [rows, valid, invalid, available]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [row, email, fullName, error]
+            properties:
+              row: { type: integer, description: "Số dòng trong Excel, tính cả tiêu đề" }
+              email: { type: string }
+              fullName: { type: string }
+              error: { oneOf: [{ enum: [email_missing, email_invalid, name_missing, too_long, duplicate_in_file, already_assigned] }, { type: "null" }] }
+        valid: { type: integer }
+        invalid: { type: integer }
+        available: { type: integer, description: Số chỗ còn trống của đơn }
+    SessionInput:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        venue: { type: [string, "null"], maxLength: 300 }
+        joinUrl: { type: [string, "null"], maxLength: 500, description: Chỉ nhận https }
+    ClassUpdate:
+      type: object
+      additionalProperties: false
+      required: [version, title, capacity, startsOn, endsOn, instructorEmails, coordinatorEmails]
+      properties:
+        version: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        instructorEmails: { type: array, maxItems: 10, items: { type: string, maxLength: 254 } }
+        coordinatorEmails: { type: array, minItems: 1, maxItems: 10, items: { type: string, maxLength: 254 } }
+    OrganizationInput:
+      type: object
+      additionalProperties: false
+      required: [name, taxCode]
+      properties: { name: { type: string, minLength: 1, maxLength: 300 }, taxCode: { type: [string, "null"], maxLength: 20 } }
+    OrganizationUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, taxCode, active]
+      properties: { name: { type: string, minLength: 1, maxLength: 300 }, taxCode: { type: [string, "null"], maxLength: 20 }, active: { type: boolean } }
+    Organization:
+      type: object
+      required: [id, name, taxCode, active, orders, learners]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        taxCode: { type: [string, "null"] }
+        active: { type: boolean }
+        orders: { type: integer }
+        learners: { type: integer }
+    OrganizationDetail:
+      allOf:
+        - { $ref: "#/components/schemas/Organization" }
+        - type: object
+          required: [representatives]
+          properties: { representatives: { type: array, items: { type: object, required: [id, email, fullName], properties: { id: { type: string, format: uuid }, email: { type: string }, fullName: { type: string } } } } }
+    OrderInput:
+      type: object
+      additionalProperties: false
+      required: [organizationId, classId, seatsTotal, unitPriceVnd, expiresOn]
+      properties:
+        organizationId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        seatsTotal: { type: integer, minimum: 1, maximum: 5000 }
+        unitPriceVnd: { type: integer, minimum: 0 }
+        expiresOn: { type: string, format: date }
+        registrationId: { type: [string, "null"], format: uuid }

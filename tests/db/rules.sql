@@ -82,5 +82,17 @@ insert into certificates(public_code,enrollment_id,issued_by) values ('aaaaaaaaa
 insert into exams(id,version_id,title,duration_minutes,pass_percent) values ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-0000000000a2','Thi 2',30,70);
 update enrollments set expires_at=now()-interval '1 day' where id='00000000-0000-0000-0000-000000000e02';
 select pg_temp.must_fail($$insert into attempts(exam_id,enrollment_id,number,deadline_at,max_score) values ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-000000000e02',1,now()+interval '1 min',1)$$,'LM013');
+-- GĐ2: chỗ học, thư mời, rút học viên, tên trên chứng chỉ
+do $$ begin if (select holder_name from certificates where public_code='aaaaaaaaaaaaaaaaaaaaaaaa') is distinct from (select full_name from users where id='00000000-0000-0000-0000-000000000002') then raise exception 'Chứng chỉ thiếu tên lúc cấp'; end if; end $$;
+insert into invitations(token_hash,seat_id,expires_at) select sha256('t1'),id,now()+interval '1 day' from seats where position=1;
+select pg_temp.must_fail($$insert into invitations(token_hash,seat_id,expires_at) select sha256('t2'),id,now()+interval '1 day' from seats where position=1$$,'23505');
+insert into enrollments(id,class_id,user_id) values ('00000000-0000-0000-0000-000000000e03','00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-000000000003');
+update seats set state='learning', enrollment_id='00000000-0000-0000-0000-000000000e03' where position=1;
+select pg_temp.must_fail($$update seats set assignee_email='khac@example.test' where position=1$$,'LM011');
+select pg_temp.must_fail($$update seats set state='unassigned',assignee_email=null,enrollment_id=null where position=1$$,'LM011');
+select pg_temp.must_fail($$update seats set state='completed' where position=1$$,'LM012');
+select pg_temp.must_fail($$update enrollments set withdrawn_at=now() where id='00000000-0000-0000-0000-000000000e03'$$,'23514');
+update enrollments set withdrawn_at=now(), withdraw_reason='Xin nghỉ' where id='00000000-0000-0000-0000-000000000e03';
+select pg_temp.must_fail($$insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e03','00000000-0000-0000-0000-0000000000d3','met')$$,'LM014');
 rollback;
 \echo LUAT_DATABASE_DAT

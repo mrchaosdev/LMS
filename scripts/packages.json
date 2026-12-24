@@ -20,6 +20,8 @@
     {"id": "2.1", "step": "contract", "owner": "main", "title": "API đơn, chỗ, lời mời, báo cáo"},
     {"id": "2.2", "step": "code", "owner": "api-rust", "title": "Cấp chỗ, nhập Excel, thay người, báo cáo"},
     {"id": "2.3", "step": "code", "owner": "web-ui", "title": "Màn hình Đơn đào tạo và xem trước file"},
+    {"id": "2.6", "step": "code", "owner": "api-rust", "title": "Sửa và hủy lớp, rút, chuyển lớp, hồ sơ, xuất Excel"},
+    {"id": "2.7", "step": "code", "owner": "web-ui", "title": "Màn hình sửa lớp, rút, chuyển lớp, hồ sơ, doanh nghiệp, xuất Excel"},
     {"id": "2.4", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
     {"id": "2.5", "step": "review", "owner": "main", "title": "Rà cách ly dữ liệu giữa doanh nghiệp"} ] },
   "GD3": { "title": "Soạn bài giảng", "packages": [

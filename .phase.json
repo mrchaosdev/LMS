@@ -1,30 +1,14 @@
 {
-  "phase": "GD1",
-  "step": "retest",
+  "phase": "GD2",
+  "step": "code",
   "done": [
-    "1.0",
-    "1.1",
-    "1.2",
-    "1.3",
-    "1.4",
-    "1.5",
-    "1.8",
-    "1.9",
-    "1.6",
-    "1.7"
+    "2.1"
   ],
-  "results": {
-    "1-access": "ĐẠT",
-    "1-class": "HỎNG",
-    "1-a11y": "ĐẠT",
-    "1-api": "ĐẠT",
-    "1-catalog": "ĐẠT",
-    "1-login": "ĐẠT",
-    "1-lesson": "ĐẠT"
-  },
+  "results": {},
   "retested": [],
   "finished": [
-    "GD0"
+    "GD0",
+    "GD1"
   ],
   "history": [
     {
