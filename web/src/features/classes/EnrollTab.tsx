@@ -14,7 +14,7 @@ export function EnrollTab({ detail }: { detail: ClassDetail }) {
   const [text, setText] = useState("");
   const lines = parseList(text);
   const broken = lines.filter((l) => l.problem).length;
-  const left = detail.capacity - detail.counts.enrolled;
+  const left = detail.capacity - detail.counts.enrolled - detail.counts.reserved;
   const enroll = useMutation({
     mutationFn: () =>
       api<{ added: number; already: number }>(`/classes/${detail.id}/enrollments`, {

@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { formatTime, t } from "@/shared/i18n";
 import type { ClassSession } from "@/shared/lib/types";
 
-export function SessionList({ sessions }: { sessions: ClassSession[] }) {
+export function SessionList({ sessions, actions }: { sessions: ClassSession[]; actions?: (session: ClassSession) => ReactNode }) {
   return (
     <div>
       <p className="text-table text-muted">{t("session.tz")}</p>
@@ -18,6 +19,7 @@ export function SessionList({ sessions }: { sessions: ClassSession[] }) {
               </a>
             )}
             {!s.venue && !s.joinUrl && <p className="text-muted">{t("session.noPlace")}</p>}
+            {actions?.(s)}
           </li>
         ))}
       </ol>

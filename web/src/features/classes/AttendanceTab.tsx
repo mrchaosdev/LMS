@@ -12,7 +12,7 @@ import { SaveState } from "@/shared/ui/SaveState";
 import { useAttendanceQueue } from "./useAttendanceQueue";
 
 function Roll({ detail, session }: { detail: ClassDetail; session: ClassSession }) {
-  const canWrite = detail.myRoles.includes("instructor");
+  const canWrite = detail.myRoles.includes("instructor") && !detail.cancelled;
   const rows = useQuery({
     queryKey: ["attendance", detail.id, session.id],
     queryFn: ({ signal }) => api<AttendanceRow[]>(`/classes/${detail.id}/sessions/${session.id}/attendance`, { signal }),
@@ -28,7 +28,7 @@ function Roll({ detail, session }: { detail: ClassDetail; session: ClassSession 
 
   return (
     <div className="grid gap-3">
-      {!canWrite && <p className="border-l-4 border-mid pl-3">{t("cls.att.readonly")}</p>}
+      {!canWrite && !detail.cancelled && <p className="border-l-4 border-mid pl-3">{t("cls.att.readonly")}</p>}
       <p className="text-section font-bold" aria-live="polite">
         {t("cls.att.counts", { present, absent: rows.data.length - present - blank.length, blank: blank.length })}
       </p>

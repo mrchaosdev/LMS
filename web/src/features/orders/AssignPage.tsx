@@ -7,7 +7,8 @@ import { useIdempotencyKey } from "@/shared/lib/idempotency";
 import type { Order } from "@/shared/lib/types";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
-import { closedReason, useStaff } from "./common";
+import { closedReason } from "./common";
+import { useStaff } from "@/shared/lib/session";
 import { OrderGate } from "./OrderGate";
 import { PreviewList } from "./PreviewList";
 import { check, type Row } from "./rows";
@@ -90,7 +91,7 @@ export function AssignPage() {
     <>
       <PageBand
         title={t("orders.assign")}
-        lead={`${o.organizationName}. ${t("orders.number", { number: o.number })}`}
+        lead={`${staff ? o.organizationName : o.classTitle}. ${t("orders.number", { number: o.number })}`}
         meta={<p>{t("orders.free", { n: o.seats.unassigned, total: o.seatsTotal })}</p>}
         back={{ to: `/don/${o.id}`, label: t("assign.back") }}
       />

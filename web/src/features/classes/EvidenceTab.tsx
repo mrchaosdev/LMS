@@ -6,6 +6,7 @@ import { useList } from "@/shared/lib/useList";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ErrorState } from "@/shared/ui/ErrorState";
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { EVIDENCE_LOOK, KindIcon } from "@/shared/ui/EvidenceTag";
 import { ListFrame } from "@/shared/ui/ListFrame";
 import { Loading } from "@/shared/ui/Loading";
@@ -24,7 +25,7 @@ const useNarrow = () =>
     () => narrowQuery.matches,
   );
 
-const STATES = ["held", "ready", "released"] as const;
+const STATES = ["held", "ready", "released", "withdrawn"] as const;
 const MOVES: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
 export function EvidenceTab({ detail }: { detail: ClassDetail }) {
@@ -33,6 +34,7 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
   const filter = STATES.find((s) => s === params.get("state"));
   const picked = { row: params.get("hv"), col: params.get("dk") };
   const [changed, setChanged] = useState("");
+  const [notice, setNotice] = useState("");
   const [cursor, setCursor] = useState("");
   const table = useRef<HTMLTableElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -52,7 +54,8 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
   const ordered = groups.flatMap((g) => g.items);
   const learner = rows?.find((r) => r.enrollmentId === picked.row);
   const criterion = criteria.find((c) => c.id === picked.col);
-  const counts: Record<LearnerState | "all", number> = { all: detail.counts.enrolled, ...detail.counts };
+    // Người đã rút không nằm trong số đếm của lớp.
+  const counts: Record<LearnerState | "all", number | null> = { all: detail.counts.enrolled, ...detail.counts, withdrawn: null };
 
   const update = (next: Record<string, string | null>) => {
     const copy = new URLSearchParams(params);
@@ -91,6 +94,11 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
       criterion={criterion}
       onClose={close}
       onChanged={() => setChanged(`${learner.enrollmentId}:${criterion.id}`)}
+      onMoved={(message) => {
+        update({ hv: null, dk: null });
+        setNotice(message);
+        list.top.current?.focus();
+      }}
     />
   );
 
@@ -106,14 +114,23 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
               onClick={() => update({ state: state === "all" ? null : state, page: null, hv: null, dk: null })}
               className="min-h-11 rounded-field bg-paper px-4 text-left hover:bg-selected aria-pressed:bg-ink aria-pressed:text-paper"
             >
-              {!q && <b>{counts[state]} </b>}
+              {!q && counts[state] !== null && <b>{counts[state]} </b>}
               {t(`cls.filter.${state}`)}
             </button>
           ))}
         </div>
-        <div className="mb-3 max-w-sm">
-          <SearchField label={t("cls.ev.search")} value={q} onSearch={(value) => list.setFilter({ q: value })} />
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 max-w-sm flex-1 basis-64">
+            <SearchField label={t("cls.ev.search")} value={q} onSearch={(value) => list.setFilter({ q: value })} />
+          </div>
+          <div className="grid justify-items-start gap-1">
+            <ExportButton path={`/classes/${detail.id}/learners.xlsx`} params={{ state: filter ?? "" }} fileName={`${detail.code}.xlsx`} />
+            {q && <p className="text-table text-muted">{t("cls.ev.exportNoSearch")}</p>}
+          </div>
         </div>
+        <p role="status" className={notice ? "mb-3 border-l-8 border-ok bg-paper p-3 font-semibold break-words" : "sr-only"}>
+          {notice}
+        </p>
         {list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : null}
         <ListFrame list={list}>
         {!rows ? (
@@ -126,7 +143,7 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
           ) : (
             <EmptyState
               title={t("cls.ev.empty")}
-              {...(detail.myRoles.includes("coordinator")
+              {...(detail.myRoles.includes("coordinator") && !detail.cancelled
                 ? {
                     hint: t("cls.ev.emptyHint"),
                     action: (
@@ -159,7 +176,7 @@ export function EvidenceTab({ detail }: { detail: ClassDetail }) {
                 <tr className="max-md:block">
                   <th colSpan={criteria.length + 1} scope="rowgroup" className="pt-5 pb-2 text-lesson max-md:block">
                     {t(`cls.filter.${group.state}`)}
-                    {!q && `, ${counts[group.state]}`}
+                    {!q && counts[group.state] !== null && `, ${counts[group.state]}`}
                   </th>
                 </tr>
                 {group.items.map((row) => {

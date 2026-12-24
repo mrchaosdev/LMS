@@ -6,7 +6,7 @@ import { api, ApiError, errorText } from "@/shared/lib/api";
 import { LOGIN } from "@/shared/lib/routes";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { AuthFrame } from "./AuthFrame";
-import { PasswordField } from "./PasswordField";
+import { PasswordField } from "@/shared/ui/PasswordField";
 
 export function ResetPage() {
   const location = useLocation();

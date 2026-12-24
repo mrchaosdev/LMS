@@ -62,6 +62,7 @@ function Content({ detail, onClose, onDone }: Omit<Props, "open">) {
               <li key={p.enrollmentId} className="grid gap-x-3 border-t border-line py-2 sm:grid-cols-[1fr_1.3fr]">
                 <b className="break-words">{p.fullName}</b>
                 <ul className="text-table">
+                  {p.reasons.length === 0 && <li>{t("cls.release.own")}</li>}
                   {p.reasons.map((r) => (
                     <li key={`${r.criterionId}-${r.kind}`}>{t(`cls.release.${r.kind}`, { criterion: label(r.criterionId) })}</li>
                   ))}

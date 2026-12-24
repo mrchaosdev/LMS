@@ -1,8 +1,10 @@
 import { Link, useLocation } from "react-router";
 import { formatDate, t } from "@/shared/i18n";
 import { buttonClass } from "@/shared/ui/Button";
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
-import { closedReason, expired, money, useStaff } from "./common";
+import { closedReason, expired, money } from "./common";
+import { useStaff } from "@/shared/lib/session";
 import { OrderAdmin } from "./OrderAdmin";
 import { OrderGate } from "./OrderGate";
 import { SeatList } from "./SeatList";
@@ -19,13 +21,13 @@ export function OrderPage() {
   return (
     <>
       <PageBand
-        title={o.organizationName}
+        title={staff ? o.organizationName : o.classTitle}
         lead={`${t("orders.number", { number: o.number })}. ${expired(o) ? t("orders.status.expired") : t(`orders.status.${o.status}`)}`}
         back={{ to: "/don", label: t("orders.back") }}
         meta={
           <>
             <p>
-              {o.classTitle} ({o.classCode}), {t("orders.dates", { from: formatDate(o.startsOn), to: formatDate(o.endsOn) })}
+              {staff ? `${o.classTitle} (${o.classCode})` : o.classCode}, {t("orders.dates", { from: formatDate(o.startsOn), to: formatDate(o.endsOn) })}
             </p>
             <p className="text-table">
               {t("orders.until", { date: formatDate(o.expiresOn) })}. {t("orders.new.total", { total: money(o.seatsTotal * o.unitPriceVnd), n: o.seatsTotal, price: money(o.unitPriceVnd) })}
@@ -42,9 +44,7 @@ export function OrderPage() {
                   {t("orders.assign")}
                 </Link>
               )}
-              <a href={`/api/orders/${o.id}/report.xlsx`} download className={buttonClass()}>
-                {t("orders.report")}
-              </a>
+              <ExportButton path={`/orders/${o.id}/report.xlsx`} label={t("orders.report")} fileName={`${o.number}.xlsx`} />
             </div>
           </div>
         }

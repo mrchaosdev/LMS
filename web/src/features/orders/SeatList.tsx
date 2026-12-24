@@ -72,7 +72,7 @@ export function SeatList({ order: o }: { order: Order }) {
       header: t("seats.col.actions"),
       cell: (s) => {
         if (s.state === "learning" || s.state === "completed") return <span className="text-muted">{t("seats.locked")}</span>;
-        if (s.state !== "invited" || !o.open) return <span className="text-muted">{t("seats.none")}</span>;
+        if (s.state !== "invited" || !o.open) return null;
         const name = s.fullName ?? "";
         return (
           <span className="flex flex-wrap gap-2">

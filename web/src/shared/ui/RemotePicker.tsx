@@ -14,6 +14,8 @@ type Props<T> = {
   path: string;
   initial?: string | undefined;
   keep?: (item: T) => boolean;
+  /** Máy chủ trả hình dạng khác thì đổi ở đây. */
+  adapt?: (raw: never) => T;
   title: (item: T) => string;
   note: (item: T) => string;
   value: T | null;
@@ -27,12 +29,14 @@ export function RemotePicker<T extends { id: string }>(p: Props<T>) {
   const id = useId();
   const [q, setQ] = useState(p.initial ?? "");
   const query = useQuery({
-    queryKey: ["orders", "pick", p.path, q],
+    queryKey: ["pick", p.path, q],
     queryFn: ({ signal }) => api<Page<T>>(`${p.path}?${new URLSearchParams({ q: q.slice(0, 100), pageSize: "20" })}`, { signal }),
     placeholderData: keepPreviousData,
     enabled: !p.value,
   });
-  const items = query.data?.items.filter(p.keep ?? (() => true));
+  const { adapt } = p;
+  const found = adapt ? query.data?.items.map((raw) => adapt(raw as never)) : query.data?.items;
+  const items = found?.filter(p.keep ?? (() => true));
   return (
     <fieldset className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" aria-describedby={p.error ? id : undefined}>
       <legend className="mb-1 text-section font-bold">{p.legend}</legend>

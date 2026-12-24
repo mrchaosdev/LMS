@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { formatDate, t } from "@/shared/i18n";
 import type { MyEnrollment, MyEnrollmentDetail } from "@/shared/lib/types";
 import { useList } from "@/shared/lib/useList";
@@ -79,6 +79,7 @@ function Finished({ item }: { item: MyEnrollment }) {
 }
 
 export function MyClassesPage() {
+  const joined = (useLocation().state as { joined?: string } | null)?.joined;
   const first = useActive();
   const active = useList<MyEnrollment>(["enrollments"], "/me/enrollments", { fixed: { state: "active" } });
   const done = useList<MyEnrollment>(["enrollments"], "/me/enrollments", { fixed: { state: "finished" }, prefix: "x" });
@@ -124,6 +125,11 @@ export function MyClassesPage() {
         </div>
       </div>
       <PageBody>
+        {joined && (
+          <p role="status" className="border-l-8 border-ok bg-paper p-3 font-semibold break-words">
+            {t("invite.joined", { title: joined })}
+          </p>
+        )}
         {error ? <ErrorState error={error} onRetry={retry} /> : null}
         {!active.rows && !active.error && <Loading rows={4} />}
         {none && <EmptyState title={t("my.empty")} hint={t("my.emptyHint")} />}

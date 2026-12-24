@@ -112,4 +112,10 @@ export const admin = {
   "admin.act.evidence.exempted": "Miễn điều kiện",
   "admin.act.enrollment.extended": "Gia hạn học",
   "admin.act.certificate.withdrawn": "Thu hồi chứng chỉ",
+  "admin.profile.edit": "Sửa họ tên, email",
+  "admin.profile.save": "Lưu thay đổi",
+  "admin.profile.signOut": "Đổi email sẽ đăng xuất người này khỏi mọi máy. Họ đăng nhập lại bằng email mới.",
+  "admin.profile.certs": "Chứng chỉ đã cấp giữ nguyên tên lúc cấp.",
+  "admin.profile.taken": "Email này đã thuộc tài khoản khác.",
+  "admin.profile.done": "Đã sửa tài khoản {name}.",
 } as const;

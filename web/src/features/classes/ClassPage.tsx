@@ -47,14 +47,15 @@ export function ClassPage() {
   if (!c)
     return <PageBody>{detail.error ? <ErrorState error={detail.error} onRetry={() => void detail.refetch()} /> : <Loading rows={6} />}</PageBody>;
 
+  const cancelled = c.cancelled;
   const coordinator = c.myRoles.includes("coordinator");
   const instructor = c.myRoles.includes("instructor");
   const { enrolled, ready, released: out } = c.counts;
   const tabs = [
     { key: "bang-chung", label: t("cls.tab.evidence"), show: true },
     { key: "diem-danh", label: t("cls.tab.attendance"), show: c.kind === "scheduled" },
-    { key: "cham-bai", label: t("cls.tab.grading"), show: instructor },
-    { key: "ghi-danh", label: t("cls.tab.enroll"), show: coordinator },
+    { key: "cham-bai", label: t("cls.tab.grading"), show: instructor && !cancelled },
+    { key: "ghi-danh", label: t("cls.tab.enroll"), show: coordinator && !cancelled },
     { key: "thong-tin", label: t("cls.tab.info"), show: true },
   ].filter((x) => x.show);
   const tab = tabs.find((x) => x.key === params.get("tab"))?.key ?? "bang-chung";
@@ -70,14 +71,20 @@ export function ClassPage() {
         lead={c.courseTitle === c.title ? c.code : `${c.code}. ${c.courseTitle}`}
         title={c.title}
         meta={
-          <p>
-            {t(c.kind === "self_paced" ? "cls.enrollWindow" : "cls.dates", { from: formatDate(c.startsOn), to: formatDate(c.endsOn) })}
-            {instructors.length > 0 ? `. ${t("cls.instructors", { names: instructors.join(", ") })}` : ""}
-          </p>
+          <>
+            <p>
+              {t(c.kind === "self_paced" ? "cls.enrollWindow" : "cls.dates", { from: formatDate(c.startsOn), to: formatDate(c.endsOn) })}
+              {instructors.length > 0 ? `. ${t("cls.instructors", { names: instructors.join(", ") })}` : ""}
+            </p>
+            <p className="text-table">
+              {t("cls.size", { enrolled, capacity: c.capacity })}
+              {c.counts.reserved > 0 ? `. ${t("cls.reserved", { n: c.counts.reserved })}` : ""}
+            </p>
+          </>
         }
-        {...(overview ? { steps: stepsOf(c) } : {})}
+        {...(overview && !cancelled ? { steps: stepsOf(c) } : {})}
         aside={
-          overview && enrolled > 0 ? (
+          overview && !cancelled && enrolled > 0 ? (
             <>
               {/* Lớp quá đông thì giá mũ không đọc nổi, chỉ giữ câu chữ. */}
               {enrolled <= 32 && <HelmetRack key={out} kinds={kinds} className={`hidden w-full max-w-md md:block ${released ? "lift" : ""}`} />}
@@ -112,6 +119,13 @@ export function ClassPage() {
         </ul>
       </nav>
       <PageBody>
+        {cancelled && (
+          <div className="grid gap-1 border-l-8 border-bad bg-paper p-4">
+            <p className="text-section font-bold">{c.cancelledAt ? t("cls.cancelled.at", { date: formatDate(c.cancelledAt) }) : t("cls.cancelled.tag")}</p>
+            {c.cancelReason && <p className="break-words">{t("cls.cancelled.reason", { reason: c.cancelReason })}</p>}
+            <p>{t("cls.cancelled.locked")}</p>
+          </div>
+        )}
         {detail.error ? <ErrorState error={detail.error} onRetry={() => void detail.refetch()} /> : null}
         <p role="status" className={released ? "border-l-8 border-ok bg-paper p-4 font-semibold" : "sr-only"}>
           {released}
@@ -122,7 +136,7 @@ export function ClassPage() {
         {tab === "ghi-danh" && <EnrollTab detail={c} />}
         {tab === "thong-tin" && <InfoTab detail={c} />}
       </PageBody>
-      {coordinator && (
+      {coordinator && !cancelled && (
         <ReleaseDialog
           detail={c}
           open={releasing}

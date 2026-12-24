@@ -19,3 +19,14 @@ export function useMe() {
     staleTime: 60_000,
   });
 }
+
+/** Tài chính và quản trị của TÜV NORD. Chỉ để gợi ý nút, máy chủ tự kiểm quyền. */
+export function useStaff() {
+  const { data: me } = useMe();
+  return me?.roles.some((r) => r.role === "finance" || r.role === "admin") ?? false;
+}
+
+export function useIsAdmin() {
+  const { data: me } = useMe();
+  return me?.roles.some((r) => r.role === "admin") ?? false;
+}

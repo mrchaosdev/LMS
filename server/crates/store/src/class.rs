@@ -71,7 +71,10 @@ pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging)
             "select cl.id, cl.starts_on from classes cl where ",
             is_staff!("cl.id", ""),
             " and ",
-            contains_text!("cl.code || ' ' || cl.title", "$2"),
+            contains_text!(
+                "cl.code || ' ' || cl.title || ' ' || (select c.title from course_versions v join courses c on c.id = v.course_id where v.id = cl.version_id)",
+                "$2"
+            ),
             " and ($3::text is null or cl.kind::text = $3)
               and ($4::text is null or $4 = case when cl.starts_on > ",
             today!(),

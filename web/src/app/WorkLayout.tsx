@@ -20,7 +20,7 @@ function Shell({ me }: { me: Me }) {
   const active = picked && owns(picked, pathname) ? picked : (roles.find((r) => owns(r, pathname)) ?? picked ?? roles[0]);
   const title = titleFor(pathname);
   // Lớp học, đơn và trang học viên tự vẽ dải tên của mình (PageBand).
-  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.)/.test(pathname);
+  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.|doanh-nghiep-khach\/.|tai-khoan)/.test(pathname);
   const change = (role: Role) => {
     setPicked(role);
     const home = NAV[role][0];
@@ -51,7 +51,9 @@ function Shell({ me }: { me: Me }) {
             <Link to="/" className="mr-auto py-2 font-bold max-sm:text-table">
               {t("app.full")}
             </Link>
-            <span className="max-w-48 truncate @max-5xl:hidden">{me.fullName}</span>
+            <Link to="/tai-khoan" aria-label={t("account.open", { name: me.fullName })} className="inline-flex min-h-11 max-w-48 items-center underline underline-offset-4 @max-5xl:hidden">
+              <span className="truncate">{me.fullName}</span>
+            </Link>
             <span className="flex items-center gap-x-3 @max-5xl:hidden">{account}</span>
             <button type="button" aria-expanded={open} aria-controls="viec" aria-label={t(open ? "home.nav.close" : "home.nav.open")} className="grid size-11 place-items-center rounded-field hover:bg-brand @5xl:hidden" onClick={() => setOpen(!open)}>
               <ToggleIcon aria-hidden="true" />
@@ -72,7 +74,9 @@ function Shell({ me }: { me: Me }) {
                 ))}
             </nav>
             <div className="flex flex-wrap items-center gap-3 border-t border-mid pt-3 @5xl:hidden">
-              <span className="w-full font-semibold">{me.fullName}</span>
+              <Link to="/tai-khoan" aria-label={t("account.open", { name: me.fullName })} className="flex min-h-11 w-full items-center font-semibold break-words underline underline-offset-4">
+                {me.fullName}
+              </Link>
               {account}
             </div>
           </div>

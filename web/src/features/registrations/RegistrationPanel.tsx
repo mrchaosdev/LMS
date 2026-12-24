@@ -24,7 +24,7 @@ export function RegistrationPanel({ row: r, canEnroll, canOrder, onDone }: Props
     enabled: canEnroll && personal && !closed,
   });
   const today = new Date().toISOString().slice(0, 10);
-  const open = classes.data?.items.filter((c) => c.courseTitle === r.courseTitle && c.endsOn >= today && c.counts.enrolled < c.capacity) ?? [];
+  const open = classes.data?.items.filter((c) => c.courseTitle === r.courseTitle && !c.cancelled && c.endsOn >= today && c.counts.enrolled + c.counts.reserved < c.capacity) ?? [];
   const chosen = open.some((c) => c.id === classId) ? classId : "";
 
   const after = (notice: string) => {
@@ -103,7 +103,7 @@ export function RegistrationPanel({ row: r, canEnroll, canOrder, onDone }: Props
                     label={t("reg.class")}
                     value={chosen}
                     onChange={(e) => setClassId(e.target.value)}
-                    options={[["", t("reg.pickClass")], ...open.map((c): [string, string] => [c.id, `${c.code}, ${formatDate(c.startsOn)}, ${t("reg.left", { n: c.capacity - c.counts.enrolled })}`])]}
+                    options={[["", t("reg.pickClass")], ...open.map((c): [string, string] => [c.id, `${c.code}, ${formatDate(c.startsOn)}, ${t("reg.left", { n: c.capacity - c.counts.enrolled - c.counts.reserved })}`])]}
                   />
                   <Button look="cta" disabled={busy || !chosen} onClick={() => enroll.mutate()}>
                     {t("reg.enroll")}

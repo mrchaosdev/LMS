@@ -1,19 +1,38 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { formatDate, t, todayInVietnam } from "@/shared/i18n";
 import { api, ApiError, errorText } from "@/shared/lib/api";
 import { useIdempotencyKey } from "@/shared/lib/idempotency";
-import type { ClassSummary, Order, Organization } from "@/shared/lib/types";
+import type { CatalogClass, ClassSummary, Order, Organization, OrganizationDetail } from "@/shared/lib/types";
 import { Button, buttonClass } from "@/shared/ui/Button";
+import { Dialog } from "@/shared/ui/Dialog";
+import { OrganizationForm } from "@/shared/ui/OrganizationForm";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
-import { money, useStaff } from "./common";
-import { RemotePicker } from "./RemotePicker";
+import { money } from "./common";
+import { useIsAdmin, useStaff } from "@/shared/lib/session";
+import { RemotePicker } from "@/shared/ui/RemotePicker";
+
+type Choice = { id: string; title: string; note: string; over: boolean };
 
 /** Đăng ký của công ty chuyển sang, để điền sẵn. Mở thẳng địa chỉ thì không có. */
 type From = { company: string | null; courseTitle: string; seats: number; reference: string };
+
+const fromClass = (c: ClassSummary): Choice => ({
+  id: c.id,
+  title: `${c.code}, ${c.title}`,
+  note: t("orders.new.classNote", { date: formatDate(c.startsOn), enrolled: c.counts.enrolled, reserved: c.counts.reserved, capacity: c.capacity }),
+  over: c.cancelled || c.endsOn < todayInVietnam(),
+});
+
+const fromCatalog = (c: CatalogClass): Choice => ({
+  id: c.classId,
+  title: c.courseTitle,
+  note: `${t("orders.dates", { from: formatDate(c.startsOn), to: formatDate(c.endsOn) })}. ${c.venue ?? t("orders.new.online")}. ${t(`orders.new.seats.${c.seats}`)}`,
+  over: false,
+});
 
 export function NewOrderPage() {
   const staff = useStaff();
@@ -23,8 +42,18 @@ export function NewOrderPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const keyFor = useIdempotencyKey();
-  const [org, setOrg] = useState<Organization | null>(null);
-  const [cls, setCls] = useState<ClassSummary | null>(null);
+  const admin = useIsAdmin();
+  const wanted = params.get("doanhnghiep");
+  const preset = useQuery({
+    queryKey: ["organizations", "one", wanted],
+    queryFn: ({ signal }) => api<OrganizationDetail>(`/organizations/${wanted}`, { signal }),
+    enabled: staff && wanted !== null,
+  });
+  // `undefined`: chưa chọn tay, lấy doanh nghiệp trên địa chỉ.
+  const [picked, setOrg] = useState<Organization | null>();
+  const org = picked === undefined ? (preset.data?.active ? preset.data : null) : picked;
+  const [adding, setAdding] = useState(false);
+  const [cls, setCls] = useState<Choice | null>(null);
   const [seats, setSeats] = useState(from?.seats ? String(from.seats) : "");
   const [price, setPrice] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
@@ -85,18 +114,25 @@ export function NewOrderPage() {
             error={fail("organizationId", !org, t("orders.new.pickOrg"))}
             empty={t("orders.new.noOrg")}
           />
-          <RemotePicker<ClassSummary>
+          {!org && (
+            <Button className="-mt-6 justify-self-start" onClick={() => setAdding(true)}>
+              {from?.company ? t("orders.new.addNamed", { name: from.company }) : t("orders.new.addOrg")}
+            </Button>
+          )}
+          <RemotePicker<Choice>
+            key={admin ? "admin" : "catalog"}
             legend={t("orders.new.class")}
             search={t("orders.new.classSearch")}
-            path="/classes"
+            path={admin ? "/classes" : "/catalog/classes"}
             initial={from?.courseTitle}
-            keep={(c) => !c.cancelled && c.endsOn >= today}
-            title={(c) => `${c.code}, ${c.title}`}
-            note={(c) => t("orders.new.classNote", { date: formatDate(c.startsOn), enrolled: c.counts.enrolled, capacity: c.capacity })}
+            adapt={admin ? fromClass : fromCatalog}
+            keep={(c) => !c.over}
+            title={(c) => c.title}
+            note={(c) => c.note}
             value={cls}
             onPick={setCls}
             error={fail("classId", !cls, t("orders.new.pickClass"))}
-            empty={t("orders.new.noClass")}
+            empty={t(admin ? "orders.new.noClass" : "orders.new.noCatalogClass")}
           />
           <fieldset className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:grid-cols-3">
             <legend className="mb-2 text-section font-bold">{t("orders.new.terms")}</legend>
@@ -119,6 +155,17 @@ export function NewOrderPage() {
             <p className="text-table text-muted">{t("orders.new.after")}</p>
           </div>
         </form>
+        <Dialog open={adding} onClose={() => setAdding(false)} title={t("org.create")} description={t("orders.new.addHint")}>
+          <OrganizationForm
+            initialName={from?.company ?? ""}
+            submit={t("orders.new.addSubmit")}
+            onCancel={() => setAdding(false)}
+            onDone={(o) => {
+              setOrg(o);
+              setAdding(false);
+            }}
+          />
+        </Dialog>
       </PageBody>
     </>
   );

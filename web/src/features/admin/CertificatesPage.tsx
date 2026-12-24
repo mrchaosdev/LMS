@@ -5,6 +5,7 @@ import { useList } from "@/shared/lib/useList";
 import { Button } from "@/shared/ui/Button";
 import { CertificateActions } from "@/shared/ui/CertificateActions";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { ListFrame } from "@/shared/ui/ListFrame";
 import { Pager } from "@/shared/ui/Pager";
 import { SearchField } from "@/shared/ui/SearchField";
@@ -64,6 +65,7 @@ export function CertificatesPage() {
             options={[["", t("admin.users.all")], ...STATUSES.map((s): [string, string] => [s, t(`admin.cert.${s}`)])]}
           />
         </div>
+        <ExportButton path="/admin/certificates.xlsx" params={{ q: list.value("q"), status: list.value("status") }} fileName="chung-chi.xlsx" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">

@@ -11,18 +11,20 @@ import { Pager } from "@/shared/ui/Pager";
 import { SearchField } from "@/shared/ui/SearchField";
 import { Select } from "@/shared/ui/Select";
 import { StatusTag } from "@/shared/ui/StatusTag";
-import { expired, ORDER_STATUSES, TONE, useStaff } from "./common";
+import { expired, ORDER_STATUSES, TONE } from "./common";
+import { useStaff } from "@/shared/lib/session";
 import { SeatBar, SeatLegend } from "./SeatBar";
 
-function Row({ order: o }: { order: Order }) {
+function Row({ order: o, staff }: { order: Order; staff: boolean }) {
   return (
     <li className="relative grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 border-b border-line bg-paper px-4 py-4 hover:bg-selected md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <Link to={`/don/${o.id}`} className="text-section font-bold break-words underline-offset-4 after:absolute after:inset-0 hover:underline">
-          {o.organizationName}
+          {staff ? o.organizationName : o.classTitle}
         </Link>
         <p className="break-words">
-          {t("orders.number", { number: o.number })}. {o.classTitle}
+          {t("orders.number", { number: o.number })}
+          {staff ? `. ${o.classTitle}` : ""}
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-table">
           {expired(o) ? <StatusTag tone="bad">{t("orders.status.expired")}</StatusTag> : <StatusTag tone={TONE[o.status]}>{t(`orders.status.${o.status}`)}</StatusTag>}
@@ -40,7 +42,8 @@ function Row({ order: o }: { order: Order }) {
 
 export function OrdersPage() {
   const staff = useStaff();
-  const list = useList<Order>(["orders"], "/orders", { filters: ["q", "status"] });
+  const list = useList<Order>(["orders"], "/orders", { filters: ["q", "status", "organizationId"] });
+  const org = list.value("organizationId");
   const { rows } = list;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -62,12 +65,21 @@ export function OrdersPage() {
           </Link>
         )}
       </div>
+      {org && staff && (
+        <div className="flex flex-wrap items-center gap-3 border-l-8 border-mid bg-paper p-3">
+          <p className="font-semibold break-words">{t("orders.ofOrg", { name: rows?.[0]?.organizationName ?? t("orders.ofOrg.one") })}</p>
+          <Button onClick={() => list.setFilter({ organizationId: null })}>{t("orders.ofOrg.all")}</Button>
+          <Link to={`/doanh-nghiep-khach/${org}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+            {t("orders.ofOrg.open")}
+          </Link>
+        </div>
+      )}
       {list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : null}
       {!rows ? (
         !list.error && <Loading rows={4} />
       ) : list.total === 0 ? (
         list.filtered ? (
-          <EmptyState title={t("list.none")} action={<Button onClick={() => list.setFilter({ q: null, status: null })}>{t("list.clear")}</Button>} />
+          <EmptyState title={t("list.none")} action={<Button onClick={() => list.setFilter({ q: null, status: null, organizationId: null })}>{t("list.clear")}</Button>} />
         ) : (
           <EmptyState title={t("orders.empty")} hint={t(staff ? "orders.empty.staff" : "orders.empty.buyer")} />
         )
@@ -75,7 +87,7 @@ export function OrdersPage() {
         <ListFrame list={list}>
           <ul className="border-t-2 border-ink">
             {rows.map((o) => (
-              <Row key={o.id} order={o} />
+              <Row key={o.id} order={o} staff={staff} />
             ))}
           </ul>
         </ListFrame>

@@ -16,16 +16,19 @@ export type LessonStatus = "passed" | "completed" | "failed" | "incomplete" | "b
 export type ClassKind = "scheduled" | "self_paced";
 export type StaffRole = "instructor" | "coordinator";
 export type CourseVersion = { id: string; courseCode: string; courseTitle: string; number: number };
-export type ClassCounts = { enrolled: number; ready: number; held: number; released: number };
+export type ClassCounts = { enrolled: number; ready: number; held: number; released: number; reserved: number };
 export type ClassSummary = {
   id: string; code: string; title: string; kind: ClassKind; accessDays: number | null; courseTitle: string;
   startsOn: string; endsOn: string; capacity: number; myRoles: StaffRole[]; counts: ClassCounts; cancelled: boolean;
 };
 export type Criterion = { id: string; position: number; label: string; kind: CriterionKind; required: boolean };
 export type ClassSession = { id: string; startsAt: string; endsAt: string; venue: string | null; joinUrl: string | null };
-export type ClassDetail = ClassSummary & { criteria: Criterion[]; sessions: ClassSession[]; staff: { fullName: string; role: StaffRole }[] };
+export type ClassDetail = ClassSummary & {
+  criteria: Criterion[]; sessions: ClassSession[]; staff: { fullName: string; email: string; role: StaffRole }[];
+  version: number; cancelledAt: string | null; cancelReason: string | null;
+};
 export type EvidenceCell = { criterionId: string; status: EvidenceStatus };
-export type LearnerState = "ready" | "held" | "released";
+export type LearnerState = "ready" | "held" | "released" | "withdrawn";
 export type LearnerRow = {
   enrollmentId: string; fullName: string; email: string; organizationName: string | null; state: LearnerState;
   evidence: EvidenceCell[]; certificateCode: string | null; expiresAt: string | null;
@@ -88,3 +91,5 @@ export type ImportPreview = {
   rows: { row: number; email: string; fullName: string; error: ImportRowError | null }[]; valid: number; invalid: number; available: number;
 };
 export type Organization = { id: string; name: string; taxCode: string | null; active: boolean; orders: number; learners: number };
+export type OrganizationDetail = Organization & { representatives: { id: string; email: string; fullName: string }[] };
+export type CatalogClass = { classId: string; courseTitle: string; kind: ClassKind; startsOn: string; endsOn: string; venue: string | null; seats: "open" | "few" | "full" };

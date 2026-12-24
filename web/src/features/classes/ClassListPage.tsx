@@ -12,6 +12,7 @@ import { Meter } from "@/shared/ui/Meter";
 import { Pager } from "@/shared/ui/Pager";
 import { SearchField } from "@/shared/ui/SearchField";
 import { Select } from "@/shared/ui/Select";
+import { StatusTag } from "@/shared/ui/StatusTag";
 import { Today } from "./Today";
 
 function Row({ item }: { item: ClassSummary }) {
@@ -22,6 +23,7 @@ function Row({ item }: { item: ClassSummary }) {
         <Link to={`/lop/${item.id}`} className="text-section font-bold break-words underline-offset-4 after:absolute after:inset-0 hover:underline">
           {item.title}
         </Link>
+        {item.cancelled && <StatusTag tone="bad">{t("cls.cancelled.tag")}</StatusTag>}
         <p className="break-words text-muted">
           {item.code}. {item.courseTitle}
         </p>
@@ -31,9 +33,9 @@ function Row({ item }: { item: ClassSummary }) {
         </p>
       </div>
       <div className="grid content-center gap-1">
-        {ready > 0 && <p className="justify-self-start rounded-field bg-signal px-2 py-1 font-bold">{t("cls.row.ready", { n: ready })}</p>}
-        {held > 0 && <p className="font-semibold text-wait">{t("cls.row.held", { n: held })}</p>}
-        {enrolled === 0 ? (
+        {!item.cancelled && ready > 0 && <p className="justify-self-start rounded-field bg-signal px-2 py-1 font-bold">{t("cls.row.ready", { n: ready })}</p>}
+        {!item.cancelled && held > 0 && <p className="font-semibold text-wait">{t("cls.row.held", { n: held })}</p>}
+        {item.cancelled ? null : enrolled === 0 ? (
           <p className="text-muted">{t("cls.row.nobody")}</p>
         ) : (
           <>

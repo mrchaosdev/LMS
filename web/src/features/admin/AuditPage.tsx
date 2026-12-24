@@ -3,6 +3,7 @@ import type { AuditEntry } from "@/shared/lib/types";
 import { useList } from "@/shared/lib/useList";
 import { Button } from "@/shared/ui/Button";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { Field } from "@/shared/ui/Field";
 import { ListFrame } from "@/shared/ui/ListFrame";
 import { Pager } from "@/shared/ui/Pager";
@@ -60,6 +61,7 @@ export function AuditPage() {
         </div>
         <Field label={t("admin.audit.from")} type="date" value={list.value("from")} onChange={(e) => list.setFilter({ from: e.target.value })} />
         <Field label={t("admin.audit.to")} type="date" min={list.value("from")} value={list.value("to")} onChange={(e) => list.setFilter({ to: e.target.value })} />
+        <ExportButton path="/admin/audit.xlsx" params={{ q: list.value("q"), action: list.value("action"), from: list.value("from"), to: list.value("to") }} fileName="nhat-ky.xlsx" />
       </div>
       <ListFrame list={list}>
         <DataTable

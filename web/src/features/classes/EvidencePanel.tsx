@@ -10,6 +10,7 @@ import { EvidenceTag, KindIcon } from "@/shared/ui/EvidenceTag";
 import { TextArea } from "@/shared/ui/TextArea";
 import { CertificateActions } from "@/shared/ui/CertificateActions";
 import { ExtendForm } from "./ExtendForm";
+import { MoveActions } from "./MoveActions";
 import { classKey, learnersKey } from "./queries";
 import { ReasonForm } from "@/shared/ui/ReasonForm";
 
@@ -20,15 +21,19 @@ type Props = {
   criterion: Criterion;
   onClose: () => void;
   onChanged: () => void;
+  /** Học viên rời bảng này (rút hoặc chuyển lớp). */
+  onMoved: (message: string) => void;
 };
 
 /** Bảng kẹp: kết luận của một ô, ai ghi, lúc nào, và việc làm tiếp ngay tại chỗ. */
-export function EvidencePanel({ ref, detail, learner, criterion, onClose, onChanged }: Props) {
+export function EvidencePanel({ ref, detail, learner, criterion, onClose, onChanged, onMoved }: Props) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
   const status = learner.evidence.find((e) => e.criterionId === criterion.id)?.status ?? "missing";
-  const locked = learner.state === "released";
+  const released = learner.state === "released";
+  const withdrawn = learner.state === "withdrawn";
+  const locked = released || withdrawn || detail.cancelled;
   const coordinator = detail.myRoles.includes("coordinator");
   const instructor = detail.myRoles.includes("instructor");
   const refresh = () => {
@@ -71,7 +76,9 @@ export function EvidencePanel({ ref, detail, learner, criterion, onClose, onChan
           {saved ? t("cls.panel.saved") : ""}
         </p>
         <EvidenceHistory enrollmentId={learner.enrollmentId} criterionId={criterion.id} />
-        {locked && <p className="border-l-4 border-mid pl-3">{t("cls.panel.locked")}</p>}
+        {locked && (
+          <p className="border-l-4 border-mid pl-3">{t(detail.cancelled ? "cls.panel.cancelled" : withdrawn ? "cls.panel.withdrawn" : "cls.panel.locked")}</p>
+        )}
         {recordable && (
           <div className="grid gap-2 border-t border-line pt-3">
             <TextArea label={t("cls.record.note")} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -108,6 +115,7 @@ export function EvidencePanel({ ref, detail, learner, criterion, onClose, onChan
           />
         )}
         {coordinator && detail.kind === "self_paced" && !locked && <ExtendForm detail={detail} learner={learner} />}
+        {coordinator && !locked && <MoveActions detail={detail} learner={learner} onMoved={onMoved} />}
         {learner.certificateCode && <CertificateActions code={learner.certificateCode} name={learner.fullName} canWithdraw={coordinator} />}
         <Button onClick={onClose}>{t("common.close")}</Button>
       </div>

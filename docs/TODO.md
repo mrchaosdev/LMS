@@ -23,9 +23,9 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 2.2 | Cấp chỗ, Excel, thay người, báo cáo | api-rust | 2.1 | xong | |
 | 2.3 | Màn hình Đơn đào tạo | web-ui | 2.1 | xong | Đợt hợp đồng sau: tài chính xem mọi lớp trong listClasses |
 | 2.6 | Sửa và hủy lớp, rút, chuyển lớp, hồ sơ, xuất Excel (máy chủ) | api-rust | 2.2 | xong | |
-| 2.7 | Màn hình của 2.6 và doanh nghiệp | web-ui | 2.3 | đang làm | |
-| 2.4 | Ghép, đơn 200 chỗ, e2e | main | 2.2, 2.3 | chờ | |
-| 2.5 | Rà cách ly dữ liệu | main | 2.4 | chờ | |
+| 2.7 | Màn hình của 2.6 và doanh nghiệp | web-ui | 2.3 | xong | Đợt hợp đồng sau: versionId trong ClassSummary, `q` cho xuất học viên |
+| 2.4 | Ghép, đơn 200 chỗ, e2e | main | 2.2, 2.3 | xong | |
+| 2.5 | Rà cách ly dữ liệu | main | 2.4 | xong | |
 | 3.1 | Mô hình 6 khối và luồng duyệt | main | gói trước | chờ | |
 | 3.2 | Lưu nháp, duyệt, xuất bản | api-rust | gói trước | chờ | |
 | 3.3 | Trình soạn bài | web-ui | gói trước | chờ | |

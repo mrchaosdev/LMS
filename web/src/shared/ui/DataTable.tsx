@@ -72,13 +72,17 @@ export function DataTable<T>({ label, columns, rows, rowKey, error, onRetry, emp
             {rows.map((row) => (
               <li key={rowKey(row)} className={`border-b border-line p-3 ${selected === rowKey(row) ? "bg-selected" : "bg-paper"}`}>
                 {head && <div className="break-words">{first(row, head)}</div>}
-                <dl className="grid gap-1 text-table">
-                  {rest.map((c) => (
-                    <div key={c.key} className="flex flex-wrap gap-x-2">
-                      <dt className="text-muted">{c.header}</dt>
-                      <dd className="min-w-0 break-words">{c.cell(row)}</dd>
-                    </div>
-                  ))}
+                <dl className="grid grid-cols-[minmax(0,1fr)] gap-1 text-table">
+                  {rest.map((c) => {
+                    // Ô không có gì để nói thì bỏ cả dòng.
+                    const value = c.cell(row);
+                    return value === null ? null : (
+                      <div key={c.key} className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">{c.header}</dt>
+                        <dd className="min-w-0 break-words">{value}</dd>
+                      </div>
+                    );
+                  })}
                 </dl>
                 {selected === rowKey(row) && detail}
               </li>

@@ -5,12 +5,14 @@ import { formatDate, t } from "@/shared/i18n";
 import { api, ApiError, errorText } from "@/shared/lib/api";
 import { loginPath } from "@/shared/lib/routes";
 import { useMe } from "@/shared/lib/session";
+import type { Me } from "@/shared/lib/types";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Loading } from "@/shared/ui/Loading";
 import { AuthFrame } from "./AuthFrame";
 import { LogoutButton } from "./LogoutButton";
-import { PasswordField } from "./PasswordField";
+import { useSetMe } from "./useSetMe";
+import { PasswordField } from "@/shared/ui/PasswordField";
 
 type Invitation = { fullName: string; email: string; organizationName: string; classTitle: string; startsOn: string; needsPassword: boolean };
 
@@ -21,9 +23,12 @@ export function InvitePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: me } = useMe();
+  const setMe = useSetMe();
   const [token, setToken] = useState(() => readToken(location.hash));
   const [password, setPassword] = useState("");
   const [checked, setChecked] = useState(false);
+  // Nhận xong thì mã hết dùng được, không tra lại nữa.
+  const [used, setUsed] = useState(false);
 
   // Đọc xong thì xóa mã khỏi thanh địa chỉ và lịch sử.
   useEffect(() => {
@@ -35,19 +40,29 @@ export function InvitePage() {
   const lookup = useQuery({
     queryKey: ["invitation", token],
     queryFn: () => api<Invitation>("/invitations/lookup", { method: "POST", body: { token }, quiet: true }),
-    enabled: token !== "",
+    enabled: token !== "" && !used,
     staleTime: Infinity,
     gcTime: 0,
   });
   const invite = lookup.data;
   const accept = useMutation({
-    mutationFn: () => api("/invitations/accept", { method: "POST", body: invite?.needsPassword ? { token, password } : { token }, quiet: true }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      await api("/invitations/accept", { method: "POST", body: invite?.needsPassword ? { token, password } : { token }, quiet: true });
+      setUsed(true);
+      // Vừa đặt mật khẩu thì đăng nhập luôn. Không được thì để người dùng tự đăng nhập, chỗ đã nhận rồi.
+      if (!invite?.needsPassword || me?.next === "done") return null;
+      return api<Me>("/auth/login", { method: "POST", body: { email: invite.email, password }, quiet: true }).catch(() => null);
+    },
+    onSuccess: (signed) => {
       // Đang đăng nhập bằng tài khoản khác thì ở lại để nói rõ, không đẩy sang lớp của người kia.
-      if (me?.next === "done" && me.email.toLowerCase() !== invite?.email.toLowerCase()) return;
-      void navigate(loginPath("/hoc"), { state: { email: invite?.email } });
+      if (otherAccount) return;
+      const joined = invite?.classTitle;
+      if (signed) setMe(signed);
+      if (signed?.next === "done" || me?.next === "done") void navigate("/hoc", { state: { joined } });
+      else void navigate(loginPath("/hoc"), { state: { email: invite?.email, accepted: true } });
     },
   });
+  const otherAccount = me?.next === "done" && me.email.toLowerCase() !== invite?.email.toLowerCase();
   const short = invite?.needsPassword === true && password.length < 12;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +80,7 @@ export function InvitePage() {
             {t("common.login")}
           </Link>
         </div>
-      ) : accept.isSuccess && invite ? (
+      ) : accept.isSuccess && invite && otherAccount ? (
         <div className="grid justify-items-start gap-4">
           <p role="status">{t("invite.otherAccount", { other: me?.email ?? "", email: invite.email })}</p>
           <LogoutButton look="cta" />

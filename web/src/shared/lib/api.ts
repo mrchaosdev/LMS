@@ -52,6 +52,28 @@ export async function api<T = void>(path: string, { method = "GET", body, quiet 
   return (text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : undefined) as T;
 }
 
+/** Tải file qua fetch để biết đang tạo và đọc được lỗi, rồi mới giao cho trình duyệt lưu. */
+export async function download(path: string, fallbackName: string) {
+  let response: Response;
+  let blob: Blob;
+  try {
+    response = await fetch(`/api${path}`, { credentials: "same-origin" });
+    if (!response.ok) {
+      const error = await toError(response);
+      if (error.code === "unauthenticated" || error.code === "mfa_required") onAuthFailure(error.code);
+      throw error;
+    }
+    blob = await response.blob();
+  } catch (cause) {
+    throw cause instanceof ApiError ? cause : new NetworkError("network", { cause });
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
 async function toError(response: Response): Promise<ApiError> {
   if (response.headers.get("content-type")?.includes("application/problem+json")) {
     const p = (await response.json().catch(() => null)) as { code?: ProblemCode; title?: string; fields?: Record<string, string> } | null;

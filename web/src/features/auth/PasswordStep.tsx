@@ -6,13 +6,14 @@ import { api, errorText } from "@/shared/lib/api";
 import type { Me } from "@/shared/lib/types";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
-import { PasswordField } from "./PasswordField";
+import { PasswordField } from "@/shared/ui/PasswordField";
 import { useSetMe } from "./useSetMe";
 
 export function PasswordStep() {
   const setMe = useSetMe();
   // Vừa nhận thư mời: email được điền sẵn, không nằm trên địa chỉ.
-  const invited = (useLocation().state as { email?: string } | null)?.email;
+  const from = useLocation().state as { email?: string; accepted?: boolean } | null;
+  const invited = from?.email;
   const [email, setEmail] = useState(invited ?? "");
   const [password, setPassword] = useState("");
   const login = useMutation({
@@ -25,6 +26,11 @@ export function PasswordStep() {
   };
   return (
     <form className="grid gap-4" onSubmit={submit}>
+      {from?.accepted && !login.error && (
+        <p role="status" className="border-l-8 border-ok bg-paper p-3 font-semibold">
+          {t("invite.signIn")}
+        </p>
+      )}
       {login.error && (
         <p role="alert" className="border-l-8 border-bad bg-paper p-3 font-semibold text-bad">
           {errorText(login.error)}

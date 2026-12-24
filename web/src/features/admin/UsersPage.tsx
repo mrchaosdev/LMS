@@ -5,6 +5,7 @@ import type { AdminUser } from "@/shared/lib/types";
 import { useList } from "@/shared/lib/useList";
 import { Button } from "@/shared/ui/Button";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { ListFrame } from "@/shared/ui/ListFrame";
 import { Pager } from "@/shared/ui/Pager";
 import { SearchField } from "@/shared/ui/SearchField";
@@ -73,6 +74,7 @@ export function UsersPage() {
             options={[["", t("admin.users.all")], ["active", t("admin.status.active")], ["disabled", t("admin.status.disabled")]]}
           />
         </div>
+        <ExportButton path="/admin/users.xlsx" params={{ q: list.value("q"), role: list.value("role"), status: list.value("status") }} fileName="tai-khoan.xlsx" />
         <Button look="cta" onClick={() => setCreating(true)}>
           {t("admin.users.create")}
         </Button>

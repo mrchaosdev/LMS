@@ -173,3 +173,22 @@ async fn exports_follow_the_list_filter_and_are_logged() {
     let rows: i64 = count(&app, "select (detail->>'rows')::bigint from audit_log where action = 'data.exported'").await;
     assert_eq!(rows, 1);
 }
+
+/// Xếp đăng ký vào lớp cần tìm lớp theo tên khóa, kể cả khi lớp đặt tên khác.
+#[tokio::test]
+async fn classes_are_found_by_course_title() {
+    let app = TestApp::new().await;
+    let room = classroom(&app, false).await;
+    let other = sibling(&app, &room).await;
+    sqlx::query(
+        "update courses set title = 'Quản lý năng lượng'
+         where id = (select course_id from course_versions where id = $1)",
+    )
+    .bind(room.version_id)
+    .execute(&app.pool)
+    .await
+    .expect("đổi tên khóa");
+    let (status, page) = app.get(&room.coordinator, "/api/classes?q=nang%20luong").await;
+    assert_eq!((status, &page["total"]), (StatusCode::OK, &json!(2)), "{page}");
+    assert!(page["items"].as_array().expect("danh sách").iter().any(|c| c["id"] == json!(other)));
+}

@@ -114,4 +114,10 @@ export const admin: Record<keyof typeof vi, string> = {
   "admin.act.evidence.exempted": "Requirement exempted",
   "admin.act.enrollment.extended": "Access extended",
   "admin.act.certificate.withdrawn": "Certificate withdrawn",
+  "admin.profile.edit": "Edit name and email",
+  "admin.profile.save": "Save changes",
+  "admin.profile.signOut": "Changing the email signs this person out everywhere. They sign in again with the new one.",
+  "admin.profile.certs": "Certificates already issued keep the old name.",
+  "admin.profile.taken": "This email belongs to another account.",
+  "admin.profile.done": "Account of {name} updated.",
 };
