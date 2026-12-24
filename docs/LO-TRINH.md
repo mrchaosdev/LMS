@@ -27,9 +27,9 @@ Cột GĐ là giai đoạn sẽ làm. Một điểm chạm chỉ xong khi cả c
 | T1 | Nhận thư mời, đặt mật khẩu lần đầu | Link hết hạn, đã dùng, mở trên máy khác | 1 |
 | T2 | Đăng nhập, đăng xuất | Sai nhiều lần, tài khoản khóa, hết phiên giữa chừng mà không mất bài | 1 |
 | T3 | Quên mật khẩu | Không để lộ email nào có tài khoản | 1 |
-| T4 | Bật xác thực hai lớp, mã dự phòng | Mất điện thoại, sai giờ trên máy | 1, mã dự phòng 7 |
-| T5 | Hồ sơ: họ tên in chứng chỉ, ảnh, điện thoại, chức danh | Đổi tên sau khi đã cấp chứng chỉ phải được duyệt | 5 |
-| T6 | Các thiết bị đang đăng nhập, đăng xuất từ xa | Báo khi có đăng nhập lạ | 7 |
+| T4 | Bật xác thực hai lớp, mã dự phòng | Mất điện thoại, sai giờ trên máy | 1, mã dự phòng 2 |
+| T5 | Hồ sơ: họ tên in chứng chỉ, ảnh, điện thoại, chức danh | Đổi tên sau khi đã cấp chứng chỉ phải được duyệt | 2 |
+| T6 | Các thiết bị đang đăng nhập, đăng xuất từ xa | Báo khi có đăng nhập lạ | 2 |
 | T7 | Chọn loại thông báo và kênh nhận | Thư bắt buộc không tắt được, có giải thích | 7 |
 | T8 | Một người nhiều vai: chuyển vai | Không lẫn dữ liệu hai vai | 1 |
 | T9 | Đăng nhập bằng tài khoản công ty (SSO) | Nghỉ việc thì mất quyền ngay | 9 |
@@ -79,7 +79,7 @@ Cột GĐ là giai đoạn sẽ làm. Một điểm chạm chỉ xong khi cả c
 |---|---|---|---|
 | Đ1 | Mở lớp: khóa, lịch, giảng viên, sĩ số | Trùng lịch giảng viên, trùng mã lớp | 1 |
 | Đ2 | Ghi danh từng người hoặc dán danh sách | Quá sĩ số, email trùng, tên sai | 1 |
-| Đ3 | Danh sách chờ, chuyển lớp, hủy lớp | Báo mọi người, xử lý tiền đã thu | 5 |
+| Đ3 | Danh sách chờ, chuyển lớp, hủy lớp | Báo mọi người, xử lý tiền đã thu | 2, danh sách chờ 5 |
 | Đ4 | Bảng bằng chứng cả lớp, lọc người còn thiếu | Tổng số luôn khớp bộ lọc | 1 |
 | Đ5 | Nhắc một hoặc nhiều người còn thiếu | Xem trước nội dung, không nhắc dồn dập | 7 |
 | Đ6 | Miễn điều kiện có lý do | Nhật ký, không sửa được về sau | 1 |
