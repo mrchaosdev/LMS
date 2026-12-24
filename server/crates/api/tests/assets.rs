@@ -88,7 +88,9 @@ async fn documents_download_and_links_cannot_be_reused() {
     // Liên kết tệp không mở được đường gói, và chữ ký sai là 404.
     let as_package = format!("{}/file.pdf", url(&asset).replace("/f/", "/p/"));
     assert_eq!(fetch(&app, &as_package, None).await.0, StatusCode::NOT_FOUND);
-    let forged = url(&asset).replacen('.', "9.", 2);
+    // Kéo dài hạn trong liên kết mà giữ chữ ký cũ. Tên miền cũng có dấu chấm nên tách ra trước.
+    let (origin, link) = url(&asset).split_once("/f/").expect("liên kết tệp");
+    let forged = format!("{origin}/f/{}", link.replacen('.', "9.", 1));
     assert_eq!(fetch(&app, &forged, None).await.0, StatusCode::NOT_FOUND);
 }
 

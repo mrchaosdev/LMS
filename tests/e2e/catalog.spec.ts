@@ -52,7 +52,7 @@ test("đăng ký giữ chỗ, điều phối viên liên hệ rồi ghi danh", a
 test("gỡ khóa khỏi danh mục thì khách không còn thấy", async ({ page, browser }) => {
   const staff = await signedIn(browser, "e2e-quan-tri");
   await staff.goto("/danh-muc?q=5CC");
-  await staff.getByRole("link", { name: "Năm công cụ cốt lõi ngành ô tô" }).click();
+  await staff.getByRole("link", { name: "Sửa trang giới thiệu khóa Năm công cụ cốt lõi ngành ô tô" }).click();
   await staff.getByRole("button", { name: "Lưu và gỡ khỏi danh mục" }).click();
   await expect(staff.getByText("Khóa đang ẩn, khách chưa thấy")).toBeVisible();
   await page.goto("/khoa-hoc/5-cong-cu-cot-loi");
