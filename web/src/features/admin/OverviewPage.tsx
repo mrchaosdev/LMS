@@ -11,6 +11,8 @@ type Task = { key: string; text: string; to: string; go: string; kind: HelmetKin
 
 function tasks(o: Overview): Task[] {
   const list: Task[] = [];
+  if (o.newRegistrations > 0)
+    list.push({ key: "reg", kind: "missing", text: t("admin.ov.reg", { n: o.newRegistrations }), to: "/dang-ky-hoc?status=new", go: t("admin.ov.reg.go") });
   if (o.failedJobs > 0)
     list.push({ key: "jobs", kind: "failed", text: t("admin.ov.jobs", { n: o.failedJobs }), to: "/quan-tri/viec-loi", go: t("admin.ov.jobs.go") });
   o.waitingGrading.forEach((c) =>

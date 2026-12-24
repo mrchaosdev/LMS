@@ -65,6 +65,8 @@ export const admin: Record<keyof typeof vi, string> = {
   "admin.lock.self": "You cannot lock yourself.",
   "admin.ov.todo": "Needs attention",
   "admin.ov.none": "Nothing is waiting.",
+  "admin.ov.reg": "{n} new registrations nobody has contacted",
+  "admin.ov.reg.go": "Review and call",
   "admin.ov.jobs": "{n} background jobs failed, mostly undelivered email",
   "admin.ov.jobs.go": "Review and retry",
   "admin.ov.grading": "{n} written papers waiting in {title}",

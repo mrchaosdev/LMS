@@ -63,6 +63,8 @@ export const admin = {
   "admin.lock.self": "Bạn không tự khóa mình được.",
   "admin.ov.todo": "Việc cần xử lý",
   "admin.ov.none": "Không có việc nào đang chờ.",
+  "admin.ov.reg": "{n} đăng ký mới chưa ai liên hệ",
+  "admin.ov.reg.go": "Xem và gọi lại",
   "admin.ov.jobs": "{n} việc gửi bị lỗi, phần lớn là thư chưa tới người nhận",
   "admin.ov.jobs.go": "Xem và gửi lại",
   "admin.ov.grading": "{n} bài tự luận chờ chấm ở {title}",

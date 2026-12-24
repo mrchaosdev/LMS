@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
+import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { t, useLang } from "@/shared/i18n";
 import type { Me, Role } from "@/shared/lib/types";
@@ -12,6 +13,8 @@ function Shell({ me }: { me: Me }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [picked, setPicked] = useState<Role>();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
   // Quản trị đứng trước: thanh điều hướng của quản trị đã gồm cả lớp học.
   const roles = [...new Set(me.roles.map((r) => r.role))].filter((r) => NAV[r].length > 0).sort((a, b) => Number(b === "admin") - Number(a === "admin"));
   const active = picked && owns(picked, pathname) ? picked : (roles.find((r) => owns(r, pathname)) ?? picked ?? roles[0]);
@@ -23,40 +26,56 @@ function Shell({ me }: { me: Me }) {
     const home = NAV[role][0];
     if (home && !owns(role, pathname)) void navigate(home.to);
   };
+  const ToggleIcon = open ? X : Menu;
+  const account = (
+    <>
+      {roles.length > 1 && (
+        <select aria-label={t("nav.role")} className="min-h-11 rounded-field bg-paper px-2 text-ink" value={active} onChange={(e) => change(e.target.value as Role)}>
+          {roles.map((role) => (
+            <option key={role} value={role}>
+              {t(`role.${role}`)}
+            </option>
+          ))}
+        </select>
+      )}
+      <LangButton />
+      <LogoutButton />
+    </>
+  );
   return (
     <div className="min-h-dvh bg-surface">
       <SkipLink />
-      <header className="bg-ink text-paper print:hidden">
-        <div className="mx-auto flex max-w-[1328px] flex-wrap items-center gap-x-4 px-4 py-2">
-          <span className="mr-auto py-2 font-bold">
-            <span className="md:hidden">{t("app.name")}</span>
-            <span className="max-md:hidden">{t("app.full")}</span>
-          </span>
-          <nav aria-label={t("common.main")} className="order-3 flex w-full flex-wrap gap-1 max-md:text-table lg:order-none lg:w-auto">
-            {active &&
-              NAV[active].map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === "/quan-tri"}
-                  className="inline-flex min-h-11 items-center rounded-field px-2 md:px-3 hover:bg-brand aria-[current=page]:bg-paper aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-                >
-                  {t(item.label)}
-                </NavLink>
-              ))}
-          </nav>
-          {roles.length > 1 && (
-            <select aria-label={t("nav.role")} className="min-h-11 rounded-field bg-paper px-2 text-ink" value={active} onChange={(e) => change(e.target.value as Role)}>
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {t(`role.${role}`)}
-                </option>
-              ))}
-            </select>
-          )}
-          <span className="max-w-48 truncate max-md:hidden">{me.fullName}</span>
-          <LangButton />
-          <LogoutButton />
+      <header className="bg-ink text-paper print:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <div className="mx-auto max-w-[1328px] px-4">
+          <div className="flex min-h-14 items-center gap-x-3 py-1">
+            <Link to="/" className="mr-auto py-2 font-bold max-sm:text-table">
+              {t("app.full")}
+            </Link>
+            <span className="max-w-48 truncate max-lg:hidden">{me.fullName}</span>
+            <span className="flex items-center gap-x-3 max-lg:hidden">{account}</span>
+            <button type="button" aria-expanded={open} aria-controls="viec" aria-label={t(open ? "home.nav.close" : "home.nav.open")} className="grid size-11 place-items-center rounded-field hover:bg-brand lg:hidden" onClick={() => setOpen(!open)}>
+              <ToggleIcon aria-hidden="true" />
+            </button>
+          </div>
+          <div id="viec" className={`${open ? "grid gap-3 pb-4" : "hidden"} lg:block`}>
+            <nav aria-label={t("common.main")} className="grid gap-1 lg:-mx-3 lg:flex">
+              {active &&
+                NAV[active].map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === "/quan-tri"}
+                    className="inline-flex min-h-11 items-center rounded-t-field px-3 whitespace-nowrap hover:bg-brand aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-signal max-lg:rounded-field"
+                  >
+                    {t(item.label)}
+                  </NavLink>
+                ))}
+            </nav>
+            <div className="flex flex-wrap items-center gap-3 border-t border-mid pt-3 lg:hidden">
+              <span className="w-full font-semibold">{me.fullName}</span>
+              {account}
+            </div>
+          </div>
         </div>
       </header>
       {ownBand ? (

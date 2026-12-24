@@ -7,6 +7,7 @@ const ROLE_HOME: Partial<Record<Role, string>> = {
   instructor: "/lop",
   coordinator: "/lop",
   course_owner: "/lop",
+  finance: "/dang-ky-hoc",
   admin: "/quan-tri/tong-quan",
 };
 

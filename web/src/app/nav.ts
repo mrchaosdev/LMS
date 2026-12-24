@@ -5,20 +5,26 @@ type Item = { to: string; label: Key };
 
 const classes: Item[] = [{ to: "/lop", label: "nav.classes" }];
 
+const registrations: Item = { to: "/dang-ky-hoc", label: "nav.registrations" };
+const courses: Item = { to: "/danh-muc", label: "nav.courses" };
+
 /** Chỉ là gợi ý đường đi. Quyền do máy chủ kiểm trên từng bản ghi. */
 export const NAV: Record<Role, Item[]> = {
   learner: [
     { to: "/hoc", label: "nav.myClasses" },
     { to: "/chung-chi", label: "nav.certificates" },
+    { to: "/khoa-hoc", label: "nav.findCourses" },
   ],
   instructor: classes,
-  coordinator: classes,
-  course_owner: classes,
+  coordinator: [...classes, registrations],
+  course_owner: [...classes, courses],
   employer: [],
-  finance: [],
+  finance: [registrations],
   admin: [
     { to: "/quan-tri/tong-quan", label: "nav.overview" },
+    registrations,
     { to: "/lop", label: "nav.classes" },
+    courses,
     { to: "/quan-tri", label: "nav.accounts" },
     { to: "/quan-tri/chung-chi", label: "nav.certificates" },
     { to: "/quan-tri/viec-loi", label: "nav.jobs" },

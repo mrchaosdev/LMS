@@ -65,7 +65,7 @@ export type AdminEnrollment = {
 export type ClassTask = { classId: string; classCode: string; classTitle: string; count: number };
 export type Overview = {
   users: number; disabledUsers: number; runningClasses: number; upcomingClasses: number;
-  waitingGrading: ClassTask[]; readyToRelease: ClassTask[]; validCertificates: number; failedJobs: number;
+  waitingGrading: ClassTask[]; readyToRelease: ClassTask[]; validCertificates: number; failedJobs: number; newRegistrations: number;
 };
 export type AdminCertificate = {
   publicCode: string; status: "valid" | "withdrawn" | "replaced"; statusReason: string | null; fullName: string; email: string;

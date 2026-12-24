@@ -9,5 +9,6 @@ import { exam } from "./vi/exam";
 import { home } from "./vi/home";
 import { learning } from "./vi/learning";
 import { list } from "./vi/list";
+import { staff } from "./vi/staff";
 
-export const vi = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list } as const;
+export const vi = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff } as const;
