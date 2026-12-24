@@ -45,33 +45,33 @@ function Shell({ me }: { me: Me }) {
   return (
     <div className="min-h-dvh bg-surface">
       <SkipLink />
-      <header className="bg-ink text-paper print:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <header className="@container bg-ink text-paper print:hidden" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
         <div className="mx-auto max-w-[1328px] px-4">
           <div className="flex min-h-14 items-center gap-x-3 py-1">
             <Link to="/" className="mr-auto py-2 font-bold max-sm:text-table">
               {t("app.full")}
             </Link>
-            <span className="max-w-48 truncate max-lg:hidden">{me.fullName}</span>
-            <span className="flex items-center gap-x-3 max-lg:hidden">{account}</span>
-            <button type="button" aria-expanded={open} aria-controls="viec" aria-label={t(open ? "home.nav.close" : "home.nav.open")} className="grid size-11 place-items-center rounded-field hover:bg-brand lg:hidden" onClick={() => setOpen(!open)}>
+            <span className="max-w-48 truncate @max-5xl:hidden">{me.fullName}</span>
+            <span className="flex items-center gap-x-3 @max-5xl:hidden">{account}</span>
+            <button type="button" aria-expanded={open} aria-controls="viec" aria-label={t(open ? "home.nav.close" : "home.nav.open")} className="grid size-11 place-items-center rounded-field hover:bg-brand @5xl:hidden" onClick={() => setOpen(!open)}>
               <ToggleIcon aria-hidden="true" />
             </button>
           </div>
-          <div id="viec" className={`${open ? "grid gap-3 pb-4" : "hidden"} lg:block`}>
-            <nav aria-label={t("common.main")} className="grid gap-1 lg:-mx-3 lg:flex">
+          <div id="viec" className={`${open ? "grid gap-3 pb-4" : "hidden"} @5xl:block`}>
+            <nav aria-label={t("common.main")} className="grid gap-1 @5xl:-mx-3 @5xl:flex">
               {active &&
                 NAV[active].map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     end={item.to === "/quan-tri"}
-                    className="inline-flex min-h-11 items-center rounded-t-field px-3 whitespace-nowrap hover:bg-brand aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-signal max-lg:rounded-field"
+                    className="inline-flex min-h-11 items-center rounded-t-field px-3 whitespace-nowrap hover:bg-brand aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-signal @max-5xl:rounded-field"
                   >
                     {t(item.label)}
                   </NavLink>
                 ))}
             </nav>
-            <div className="flex flex-wrap items-center gap-3 border-t border-mid pt-3 lg:hidden">
+            <div className="flex flex-wrap items-center gap-3 border-t border-mid pt-3 @5xl:hidden">
               <span className="w-full font-semibold">{me.fullName}</span>
               {account}
             </div>

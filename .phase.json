@@ -1,6 +1,6 @@
 {
   "phase": "GD1",
-  "step": "code",
+  "step": "retest",
   "done": [
     "1.0",
     "1.1",
@@ -10,9 +10,16 @@
     "1.5",
     "1.8",
     "1.9",
-    "1.6"
+    "1.6",
+    "1.7"
   ],
-  "results": {},
+  "results": {
+    "1-access": "ĐẠT",
+    "1-class": "HỎNG",
+    "1-a11y": "HỎNG",
+    "1-api": "HỎNG",
+    "1-catalog": "ĐẠT"
+  },
   "retested": [],
   "finished": [
     "GD0"

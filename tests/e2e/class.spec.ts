@@ -54,7 +54,7 @@ test("một học viên học và thi trên màn hình", async ({ browser }) => 
 
   await page.goto(`/hoc/${enrollment(first.email)}/thi/${EXAM}`);
   await page.getByRole("button", { name: /Bắt đầu tính giờ 45 phút/ }).click();
-  await page.waitForURL(/\/thi\/[0-9a-f-]{36}$/);
+  await page.waitForURL((url) => /^\/thi\/[0-9a-f-]{36}$/.test(url.pathname));
   const order = await page.evaluate(async () => {
     const r = await fetch(`/api/attempts/${location.pathname.split("/").pop()}`);
     return ((await r.json()) as { questions: { id: string }[] }).questions.map((q) => q.id);
@@ -72,7 +72,8 @@ test("một học viên học và thi trên màn hình", async ({ browser }) => 
   await page.getByRole("button", { name: "Nộp bài và kết thúc" }).click();
   await expect(page.getByText("Được 100 trên 100 điểm.")).toBeVisible();
   // Đáp án đúng không bao giờ xuống trình duyệt.
-  const attempt = await page.request.get(`${APP}/api/attempts/${page.url().split("/").pop()}`);
+  const attempt = await page.request.get(`${APP}/api/attempts/${new URL(page.url()).pathname.split("/").pop()}`);
+  expect(attempt.status()).toBe(200);
   expect(await attempt.text()).not.toMatch(/answer_?key/i);
 });
 

@@ -29,12 +29,16 @@ async fn public_catalog_hides_unlisted_courses_counts_and_emails() {
     run(&app, "update courses set listed_at = null where id = $1", hidden.course_id).await;
     run(
         &app,
-        "insert into course_instructors (course_id, user_id, position)
-         select c.id, s.user_id, 1 from courses c
-         join course_versions v on v.course_id = c.id
-         join classes cl on cl.version_id = v.id
-         join class_staff s on s.class_id = cl.id and s.role = 'instructor'
-         where c.id = $1",
+        "with teacher as (
+           select s.user_id from course_versions v
+           join classes cl on cl.version_id = v.id
+           join class_staff s on s.class_id = cl.id and s.role = 'instructor'
+           where v.course_id = $1 limit 1
+         ), profile as (
+           insert into instructor_profiles (user_id, headline) select user_id, 'Chuyên gia đánh giá' from teacher
+           returning user_id
+         )
+         insert into course_instructors (course_id, user_id, position) select $1, user_id, 1 from profile",
         shown.course_id,
     )
     .await;

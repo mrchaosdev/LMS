@@ -23,7 +23,7 @@ if (process.argv[2] === "reset") {
 } else if (process.argv[2] === "accounts") {
   const base = `http://${process.env.LMS_LISTEN}/api`;
   const headers = { Origin: process.env.LMS_APP_ORIGIN, Cookie: "__Host-lms=e2e-owner" };
-  const body = zip(zipFolder(join(root, "tests/fixtures/scorm-sample")));
+  const body = zip(zipFolder(join(root, "tests/fixtures/lesson-bang-chung")));
   const pkg = await fetch(`${base}/scorm/packages`, { method: "POST", body, headers: { ...headers, "Content-Type": "application/zip" } });
   if (!pkg.ok) throw new Error(`nhập gói mẫu: ${pkg.status}`);
   const { id } = await pkg.json();

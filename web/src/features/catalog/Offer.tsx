@@ -17,7 +17,7 @@ export function Offer({ course: c }: { course: CourseDetail }) {
     <div className="grid gap-4 bg-paper py-5 lg:p-6 lg:shadow-float">
       <p>
         <b className="text-question tabular-nums">{money(c.priceVnd)}</b>
-        {!!c.priceVnd && <span className="ml-2 text-table whitespace-nowrap text-muted">{t("offer.per")}</span>}
+        {!!c.priceVnd && <span className="ml-2 inline-block text-table text-muted">{t("offer.per")}</span>}
       </p>
       {free.length > 0 ? (
         <fieldset>
