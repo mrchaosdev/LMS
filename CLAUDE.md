@@ -16,6 +16,10 @@ Rust (Axum, SQLx), PostgreSQL, React + TypeScript + Tailwind, SCORM 1.2.
 7. Không đưa mật khẩu, token, dữ liệu thật vào code, log, prompt.
 8. Chưa có `design/DIRECTION.md` do người dùng duyệt thì không viết màn hình.
 9. Không thêm thư viện, dịch vụ hay tính năng ngoài gói việc.
+10. Điểm thưởng chỉ do máy chủ ghi, sổ chỉ thêm, một việc cộng một lần. Bảng xếp hạng không lộ điểm thi, email hay người đã ẩn. Skill `lms-engagement`.
+11. Nội dung người dùng viết phải lọc ở máy chủ và có đường báo cáo, kiểm duyệt. Skill `lms-community`.
+12. Mỗi sự kiện một thông báo, tôn trọng tùy chọn nhận. Skill `lms-notify`.
+13. Số trong báo cáo phải bấm ra được danh sách tạo nên nó. Skill `lms-training`.
 
 ## Tiết kiệm token
 - Tối đa 2 agent song song. Việc dưới 3 file thì phiên chính tự làm.

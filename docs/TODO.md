@@ -22,6 +22,48 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 2.3 | Màn hình Đơn đào tạo | web-ui | 2.1 | chờ | |
 | 2.4 | Ghép, đơn 200 chỗ, e2e | main | 2.2, 2.3 | chờ | |
 | 2.5 | Rà cách ly dữ liệu | main | 2.4 | chờ | |
+| 3.1 | Mô hình 6 khối và luồng duyệt | main | gói trước | chờ | |
+| 3.2 | Lưu nháp, duyệt, xuất bản | api-rust | gói trước | chờ | |
+| 3.3 | Trình soạn bài | web-ui | gói trước | chờ | |
+| 3.4 | Xuất gói SCORM 1.2 | scorm | gói trước | chờ | |
+| 3.5 | Ghép và kịch bản kiểm thử | main | gói trước | chờ | |
+| 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | chờ | |
+| 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | chờ | |
+| 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | chờ | |
+| 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | chờ | |
+| 5.4 | Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi | api-rust | gói trước | chờ | |
+| 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | chờ | |
+| 5.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
+| 5.7 | Rà tệp tải lên, link video, quyền chấm | main | gói trước | chờ | |
+| 6.1 | Hợp đồng sổ điểm, huy hiệu, bảng xếp hạng, hội thoại, kiểm duyệt | main | gói trước | chờ | |
+| 6.2 | Sổ điểm, cấp độ, huy hiệu, chuỗi ngày, bảng xếp hạng, thử thách | api-rust | gói trước | chờ | |
+| 6.3 | Hồ sơ, huy hiệu, bảng xếp hạng, thử thách, quyền ẩn tên | web-ui | gói trước | chờ | |
+| 6.4 | Hỏi đáp, bình luận, đánh giá, bài viết, bộ sưu tập, tìm kiếm, kiểm duyệt | api-rust | gói trước | chờ | |
+| 6.5 | Hỏi đáp trong bài, đánh giá, bài viết, tìm kiếm, kiểm duyệt | web-ui | gói trước | chờ | |
+| 6.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
+| 6.7 | Rà gian lận điểm, lộ tên, nội dung người dùng nhập | main | gói trước | chờ | |
+| 7.1 | Hợp đồng thông báo, phiếu hỗ trợ, quyền riêng tư | main | gói trước | chờ | |
+| 7.2 | Bộ máy thông báo, lịch gửi, gộp thư, phiếu hỗ trợ, xuất và xóa dữ liệu | api-rust | gói trước | chờ | |
+| 7.3 | Chuông thông báo, tùy chọn, hỗ trợ, trang trạng thái, PWA | web-ui | gói trước | chờ | |
+| 7.4 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
+| 7.5 | Rà dữ liệu cá nhân và thời hạn lưu | main | gói trước | chờ | |
+| 8.1 | Hợp đồng phòng ban, giao khóa, năng lực, tuân thủ, báo cáo | main | gói trước | chờ | |
+| 8.2 | Phòng ban, giao khóa theo luật, hạn, duyệt học, tuân thủ | api-rust | gói trước | chờ | |
+| 8.3 | Bảng tuân thủ, đội của tôi, giao khóa, hội nhập | web-ui | gói trước | chờ | |
+| 8.4 | Năng lực, kế hoạch cá nhân, xác nhận quy trình, báo cáo, đổi quà | api-rust | gói trước | chờ | |
+| 8.5 | Bảng năng lực, kế hoạch, báo cáo, đổi quà | web-ui | gói trước | chờ | |
+| 8.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
+| 8.7 | Rà quyền quản lý theo phòng ban | main | gói trước | chờ | |
+| 4.1 | API thanh toán, đối soát, hoàn tiền | main | gói trước | chờ | |
+| 4.2 | Trang khóa học công khai và đặt chỗ | web-ui | gói trước | chờ | |
+| 4.3 | Cổng thanh toán và hóa đơn điện tử | api-rust | gói trước | chờ | |
+| 4.4 | Ghép, hạ tầng, sao lưu và khôi phục | main | gói trước | chờ | |
+| 4.5 | Rà toàn bộ và nhận báo cáo bảo mật độc lập | main | gói trước | chờ | |
+| 9.1 | Hợp đồng SSO, API công khai, webhook | main | gói trước | chờ | |
+| 9.2 | SSO, đồng bộ nhân sự, API, webhook, họp trực tuyến | api-rust | gói trước | chờ | |
+| 9.3 | Cấu hình kết nối, trang riêng doanh nghiệp | web-ui | gói trước | chờ | |
+| 9.4 | Ghép, kịch bản kiểm thử | main | gói trước | chờ | |
+| 9.5 | Rà khóa API, chữ ký webhook, tên miền riêng | main | gói trước | chờ | |
 
 ## Môi trường đêm nay
 Mất ngữ cảnh: `set -a; . ./.env; set +a` (không commit), rồi `node scripts/phase.mjs status`.
@@ -33,6 +75,11 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Được push dần lên https://github.com/mrchaosdev/LMS. Vẫn cấm deploy, mua dịch vụ, dữ liệu thật.
 - Dùng GSAP và thư viện UI tốt. Trưởng nhóm có toàn quyền quyết định.
 - Chạy tới khi hết token; hạn mức làm mới khoảng 02:00 và 07:00.
+
+## Người dùng đổi chỉ đạo rạng sáng 25/12
+- Repo giữ công khai. Toàn quyền, gồm mở rộng `scripts/packages.json`, `tests/acceptance.json`, skill, luật. Chỉ thêm, không nới tiêu chí cũ.
+- Làm đủ mọi hạng mục, gồm bảng xếp hạng và cộng đồng; thay cho lệnh "không làm GĐ3, GĐ4".
+- Cần hồ sơ mang lên sở: `docs/HO-SO-BAO-CAO-SO.md`.
 
 ## Kết quả kiểm thử
 | Giai đoạn | Kết quả | Ghi chú |

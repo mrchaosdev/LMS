@@ -27,10 +27,46 @@
     {"id": "3.4", "step": "code", "owner": "scorm", "title": "Xuất gói SCORM 1.2"},
     {"id": "3.5", "step": "code", "owner": "main", "title": "Ghép và kịch bản kiểm thử"},
     {"id": "3.6", "step": "review", "owner": "main", "title": "Rà HTML và tệp do người dùng đưa lên"} ] },
+  "GD5": { "title": "Học trọn vẹn", "packages": [
+    {"id": "5.1", "step": "contract", "owner": "main", "title": "Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận"},
+    {"id": "5.2", "step": "code", "owner": "api-rust", "title": "Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ"},
+    {"id": "5.3", "step": "code", "owner": "web-ui", "title": "Trình học, trình phát video, ghi chú, trang tự học"},
+    {"id": "5.4", "step": "code", "owner": "api-rust", "title": "Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi"},
+    {"id": "5.5", "step": "code", "owner": "web-ui", "title": "Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi"},
+    {"id": "5.6", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "5.7", "step": "review", "owner": "main", "title": "Rà tệp tải lên, link video, quyền chấm"} ] },
+  "GD6": { "title": "Điểm thưởng và cộng đồng", "packages": [
+    {"id": "6.1", "step": "contract", "owner": "main", "title": "Hợp đồng sổ điểm, huy hiệu, bảng xếp hạng, hội thoại, kiểm duyệt"},
+    {"id": "6.2", "step": "code", "owner": "api-rust", "title": "Sổ điểm, cấp độ, huy hiệu, chuỗi ngày, bảng xếp hạng, thử thách"},
+    {"id": "6.3", "step": "code", "owner": "web-ui", "title": "Hồ sơ, huy hiệu, bảng xếp hạng, thử thách, quyền ẩn tên"},
+    {"id": "6.4", "step": "code", "owner": "api-rust", "title": "Hỏi đáp, bình luận, đánh giá, bài viết, bộ sưu tập, tìm kiếm, kiểm duyệt"},
+    {"id": "6.5", "step": "code", "owner": "web-ui", "title": "Hỏi đáp trong bài, đánh giá, bài viết, tìm kiếm, kiểm duyệt"},
+    {"id": "6.6", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "6.7", "step": "review", "owner": "main", "title": "Rà gian lận điểm, lộ tên, nội dung người dùng nhập"} ] },
+  "GD7": { "title": "Thông báo, hỗ trợ, riêng tư", "packages": [
+    {"id": "7.1", "step": "contract", "owner": "main", "title": "Hợp đồng thông báo, phiếu hỗ trợ, quyền riêng tư"},
+    {"id": "7.2", "step": "code", "owner": "api-rust", "title": "Bộ máy thông báo, lịch gửi, gộp thư, phiếu hỗ trợ, xuất và xóa dữ liệu"},
+    {"id": "7.3", "step": "code", "owner": "web-ui", "title": "Chuông thông báo, tùy chọn, hỗ trợ, trang trạng thái, PWA"},
+    {"id": "7.4", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "7.5", "step": "review", "owner": "main", "title": "Rà dữ liệu cá nhân và thời hạn lưu"} ] },
+  "GD8": { "title": "Đào tạo nội bộ", "packages": [
+    {"id": "8.1", "step": "contract", "owner": "main", "title": "Hợp đồng phòng ban, giao khóa, năng lực, tuân thủ, báo cáo"},
+    {"id": "8.2", "step": "code", "owner": "api-rust", "title": "Phòng ban, giao khóa theo luật, hạn, duyệt học, tuân thủ"},
+    {"id": "8.3", "step": "code", "owner": "web-ui", "title": "Bảng tuân thủ, đội của tôi, giao khóa, hội nhập"},
+    {"id": "8.4", "step": "code", "owner": "api-rust", "title": "Năng lực, kế hoạch cá nhân, xác nhận quy trình, báo cáo, đổi quà"},
+    {"id": "8.5", "step": "code", "owner": "web-ui", "title": "Bảng năng lực, kế hoạch, báo cáo, đổi quà"},
+    {"id": "8.6", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "8.7", "step": "review", "owner": "main", "title": "Rà quyền quản lý theo phòng ban"} ] },
   "GD4": { "title": "Mở bán", "packages": [
     {"id": "4.1", "step": "contract", "owner": "main", "title": "API thanh toán, đối soát, hoàn tiền"},
     {"id": "4.2", "step": "code", "owner": "web-ui", "title": "Trang khóa học công khai và đặt chỗ"},
     {"id": "4.3", "step": "code", "owner": "api-rust", "title": "Cổng thanh toán và hóa đơn điện tử"},
     {"id": "4.4", "step": "code", "owner": "main", "title": "Ghép, hạ tầng, sao lưu và khôi phục"},
-    {"id": "4.5", "step": "review", "owner": "main", "title": "Rà toàn bộ và nhận báo cáo bảo mật độc lập"} ] }
+    {"id": "4.5", "step": "review", "owner": "main", "title": "Rà toàn bộ và nhận báo cáo bảo mật độc lập"} ] },
+  "GD9": { "title": "Kết nối", "packages": [
+    {"id": "9.1", "step": "contract", "owner": "main", "title": "Hợp đồng SSO, API công khai, webhook"},
+    {"id": "9.2", "step": "code", "owner": "api-rust", "title": "SSO, đồng bộ nhân sự, API, webhook, họp trực tuyến"},
+    {"id": "9.3", "step": "code", "owner": "web-ui", "title": "Cấu hình kết nối, trang riêng doanh nghiệp"},
+    {"id": "9.4", "step": "code", "owner": "main", "title": "Ghép, kịch bản kiểm thử"},
+    {"id": "9.5", "step": "review", "owner": "main", "title": "Rà khóa API, chữ ký webhook, tên miền riêng"} ] }
 }

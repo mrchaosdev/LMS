@@ -57,6 +57,9 @@ Trong lúc chờ, giảng viên soạn bằng eXeLearning rồi nhập gói SCOR
 | 4.4 | main | Hạ tầng, sao lưu, `ops/restore-drill.sh` |
 | 4.5 | main | Rà toàn bộ, nhận báo cáo bảo mật độc lập |
 
+## GĐ5 đến GĐ9
+Thứ tự làm: 3, 5, 6, 7, 8, 4, 9. Phạm vi từng gói là các mã điểm chạm có số giai đoạn tương ứng trong `docs/LO-TRINH.md`; gói contract của giai đoạn phải liệt kê đủ các mã đó.
+
 ## Chưa làm
 App riêng, SCORM 2004, AI, giám sát thi, microservice.
 

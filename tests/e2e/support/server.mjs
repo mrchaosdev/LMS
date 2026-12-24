@@ -1,10 +1,11 @@
 // Dựng môi trường test đầu cuối: database riêng, dữ liệu mẫu, máy chủ API, trang web.
 // Playwright gọi file này qua webServer; dùng biến PG* của môi trường.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "vite";
+import { zip, zipFolder } from "./zip.mjs";
 
 export const DB = "lms_e2e";
 const root = resolve(import.meta.dirname, "../../..");
@@ -17,7 +18,7 @@ const shell = (cmd) => execFileSync(cmd, { cwd: root, shell: true, stdio: ["igno
 adm(`drop database if exists ${DB} with (force)`);
 adm(`create database ${DB}`);
 for (const f of readdirSync(join(root, "server/migrations")).filter((f) => f.endsWith(".sql")).sort()) psql("-f", `server/migrations/${f}`);
-for (const f of ["base.sql", "class.sql", "orders.sql"]) if (readdirSync(join(root, "tests/fixtures")).includes(f)) psql("-f", `tests/fixtures/${f}`);
+psql("-f", "tests/fixtures/base.sql");
 
 shell("cargo build -p lms-api --quiet");
 shell("npm run --silent build -w scorm/player");
@@ -45,6 +46,19 @@ async function page(configFile, webRoot, port, apiPort) {
   });
   await s.listen();
 }
+/** Nhập gói SCORM mẫu qua API thật, rồi nạp dữ liệu lớp trỏ tới gói đó. */
+async function seed(base, origin) {
+  for (let i = 0; ; i++) {
+    if (await fetch(`${base}/api/health`).then((r) => r.ok, () => false)) break;
+    if (i > 100) throw new Error("máy chủ API không lên");
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const body = zip(zipFolder(join(root, "tests/fixtures/scorm-sample")));
+  const r = await fetch(`${base}/api/scorm/packages`, { method: "POST", body, headers: { Origin: origin, "Content-Type": "application/zip", Cookie: "__Host-lms=e2e-owner" } });
+  if (!r.ok) throw new Error(`nhập gói mẫu: ${r.status}`);
+  const { id } = await r.json();
+  for (const f of ["class.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql("-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`);
+}
 function stop() {
   for (const c of children) c.kill();
   rmSync(storage, { recursive: true, force: true });
@@ -56,4 +70,5 @@ process.on("SIGINT", stop);
 api(18080, 18081, "http://127.0.0.1:5174");
 await page(false, join(root, "tests/e2e/host"), 5174, 18080);
 api(18082, 18083, "http://127.0.0.1:5175");
+await seed("http://127.0.0.1:18082", "http://127.0.0.1:5175");
 await page(join(root, "web/vite.config.ts"), join(root, "web"), 5175, 18082);

@@ -21,6 +21,13 @@ Bước `review` phải trả lời từng mục bằng tên file và dòng. M�
 - [ ] `postMessage` kiểm `origin` và `source`.
 - [ ] Tệp Excel: tối đa 5 MB và 5.000 dòng. Khi xuất, ô bắt đầu bằng `= + - @` được vô hiệu.
 
+## Điểm thưởng, cộng đồng, nội bộ
+- [ ] Không có API nào cho trình duyệt tự cộng điểm. Gửi lại, gửi đồng thời không cộng thêm.
+- [ ] Bảng xếp hạng, tìm kiếm, nhắc tên không lộ người ngoài phạm vi, người đã ẩn, email.
+- [ ] Nội dung người dùng lọc ở máy chủ; thử `<script>`, `onerror`, `javascript:` đều vô hại.
+- [ ] Quản lý mất quyền với người đã chuyển khỏi đội.
+- [ ] Link video và tệp nộp hết hạn, không đoán được, không xem được của người khác.
+
 ## Dữ liệu cá nhân
 - [ ] Log không có email, họ tên, token, đáp án.
 - [ ] Có thời hạn lưu và cách xóa cho từng loại dữ liệu. Pháp chế duyệt trước khi dùng dữ liệu thật.
