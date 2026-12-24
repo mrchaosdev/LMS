@@ -1,6 +1,6 @@
 {
   "phase": "GD2",
-  "step": "fix",
+  "step": "retest",
   "done": [
     "2.1",
     "2.3",
