@@ -43,7 +43,11 @@
     {"id": "5-path", "kind": "cargo", "name": "Điều kiện tiên quyết và tái chứng nhận đúng hạn", "run": "cargo test -p lms-api --test paths"},
     {"id": "5-regrade", "kind": "cargo", "name": "Phúc khảo đổi điểm có lưu vết, không tự chấm bài mình", "run": "cargo test -p lms-api --test regrade"},
     {"id": "5-learn", "kind": "cmd", "name": "Xem video dở, mở lại đúng giây, ghi chú còn nguyên", "run": "npx playwright test tests/e2e/learn.spec.ts"},
-    {"id": "5-submit", "kind": "cmd", "name": "Nộp bài, chấm, nhận xét, nộp lại", "run": "npx playwright test tests/e2e/submission.spec.ts"}
+    {"id": "5-submit", "kind": "cmd", "name": "Nộp bài, chấm, nhận xét, nộp lại", "run": "npx playwright test tests/e2e/submission.spec.ts"},
+    {"id": "5-schema", "kind": "cmd", "name": "Luật bài nộp, phúc khảo, tiên quyết, đổi kết quả trong database", "run": "bash tests/db/run.sh"},
+    {"id": "5-api", "kind": "cargo", "name": "Mọi test của máy chủ, gồm video, ghi chú, lộ trình, danh sách chờ, khảo sát và luồng cũ", "run": "cargo test -p lms-api --no-fail-fast"},
+    {"id": "5-domain", "kind": "cargo", "name": "Tính đoạn video đã xem, thang điểm, lọc nội dung", "run": "cargo test -p lms-domain -p lms-scorm --no-fail-fast"},
+    {"id": "5-web", "kind": "cmd", "name": "Chạy lại mọi luồng cũ trên trình duyệt", "run": "npx playwright test tests/e2e/class.spec.ts tests/e2e/catalog.spec.ts tests/e2e/import.spec.ts tests/e2e/scorm.spec.ts tests/e2e/a11y.spec.ts tests/e2e/author.spec.ts tests/e2e/export.spec.ts"}
   ],
   "GD6": [
     {"id": "6-points", "kind": "cargo", "name": "Một việc chỉ cộng điểm một lần, thu hồi kết quả thì trừ lại", "run": "cargo test -p lms-api --test points"},

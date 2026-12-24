@@ -1,7 +1,9 @@
 {
   "phase": "GD5",
-  "step": "contract",
-  "done": [],
+  "step": "code",
+  "done": [
+    "5.1"
+  ],
   "results": {},
   "retested": [],
   "finished": [

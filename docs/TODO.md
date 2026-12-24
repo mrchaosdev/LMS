@@ -34,9 +34,9 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 3.8 | Màn hình của 3.7, duyệt, so hai bản | web-ui | 3.3 | xong | Đã bấm cả luồng trên API thật. Sửa khi nhận: lưu đề không nuốt phần sửa giữa chừng, giữ tiêu điểm bàn phím |
 | 3.5 | Ghép và kịch bản kiểm thử | main | gói trước | xong | |
 | 3.6 | Rà HTML và tệp do người dùng đưa lên | main | gói trước | xong | Xem docs/SECURITY-REVIEW.md |
-| 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | đang làm | |
-| 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | chờ | |
-| 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | chờ | |
+| 5.1 | Hợp đồng video, lộ trình, bài nộp, ghi chú, khảo sát, tái chứng nhận | main | gói trước | xong | 59 thao tác. Chưa đưa vào: đọc PDF ngay trong bài, thẻ ghi nhớ, bản tiếng Anh của khóa, chấm đôi, mẫu chứng chỉ riêng |
+| 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | đang làm | |
+| 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | đang làm | |
 | 5.4 | Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi | api-rust | gói trước | chờ | |
 | 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | chờ | |
 | 5.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
