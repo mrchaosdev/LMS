@@ -4,3 +4,4 @@ dist/
 reports/
 test-results/
 .env
+.dev-login
