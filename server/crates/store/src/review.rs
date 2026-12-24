@@ -53,12 +53,11 @@ async fn problems(db: &mut PgConnection, version_id: Uuid) -> Result<Vec<Value>,
             }
         }
     }
-    let (no_criteria, dangling, no_hours): (bool, i64, bool) = sqlx::query_as(
+    let (no_criteria, dangling): (bool, i64) = sqlx::query_as(
         "select not exists (select 1 from criteria c where c.version_id = v.id),
                 (select count(*) from criteria c where c.version_id = v.id and c.kind = 'exam'
-                 and not exists (select 1 from exams x where x.version_id = v.id and x.id::text = c.config->>'examId')),
-                co.hours is null
-         from course_versions v join courses co on co.id = v.course_id where v.id = $1",
+                 and not exists (select 1 from exams x where x.version_id = v.id and x.id::text = c.config->>'examId'))
+         from course_versions v where v.id = $1",
     )
     .bind(version_id)
     .fetch_one(db)
@@ -67,9 +66,6 @@ async fn problems(db: &mut PgConnection, version_id: Uuid) -> Result<Vec<Value>,
         found.push(problem("no_criteria", None, None, None));
     }
     found.extend((0..dangling).map(|_| problem("criterion_exam_missing", None, None, None)));
-    if no_hours {
-        found.push(problem("hours_missing", None, None, None));
-    }
     Ok(found)
 }
 
@@ -106,6 +102,14 @@ async fn reread(db: &mut PgConnection, actor: Uuid, mut held: authoring::Version
 pub async fn submit(pool: &PgPool, actor: Uuid, version_id: Uuid, changes: &str) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
     let held = authoring::editable(&mut tx, actor, version_id).await?;
+    // Câu trong đề không đổi giữa lúc kiểm và lúc khóa bản.
+    sqlx::query(
+        "select s.id from questions s join exam_questions q on q.question_id = s.id
+         join exams x on x.id = q.exam_id where x.version_id = $1 order by s.id for share of s",
+    )
+    .bind(version_id)
+    .execute(&mut *tx)
+    .await?;
     require_complete(&mut tx, version_id).await?;
     sqlx::query(
         "update course_versions set status = 'in_review', changes = $2, submitted_by = $3, submitted_at = now()

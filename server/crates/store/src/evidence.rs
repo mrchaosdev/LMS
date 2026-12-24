@@ -138,8 +138,9 @@ pub(crate) async fn from_lessons(db: &mut PgConnection, enrollment_id: Uuid) -> 
          join criteria c on c.version_id = cl.version_id and c.kind = 'lessons'
          cross join lateral (
            select count(*) as total,
-                  count(*) filter (where s.lesson_status in ('passed', 'completed')) as done
+                  count(*) filter (where s.lesson_status in ('passed', 'completed') or p.completed_at is not null) as done
            from lessons l left join scorm_states s on s.lesson_id = l.id and s.enrollment_id = e.id
+           left join lesson_progress p on p.lesson_id = l.id and p.enrollment_id = e.id
            where l.version_id = cl.version_id and l.required) t
          left join lateral (select v.status, v.detail from evidence v
                             where v.enrollment_id = e.id and v.criterion_id = c.id order by v.id desc limit 1) now on true

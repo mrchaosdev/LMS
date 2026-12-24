@@ -4,4 +4,6 @@ pub mod base32;
 pub mod blocks;
 pub mod diff;
 pub mod exam;
+pub mod filetype;
+pub mod play;
 pub mod richdoc;

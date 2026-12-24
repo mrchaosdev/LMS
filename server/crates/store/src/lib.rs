@@ -4,6 +4,7 @@ mod macros;
 
 pub mod account;
 pub mod admin;
+pub mod asset;
 pub mod attempt;
 pub mod audit;
 mod authoring;
@@ -18,10 +19,12 @@ pub mod course;
 pub mod enrollment;
 pub mod evidence;
 pub mod exam;
+pub mod exam_draft;
 pub mod grading;
 pub mod idempotency;
 pub mod invitation;
 pub mod jobs;
+pub mod learning;
 pub mod lesson;
 pub mod marking;
 pub mod me;
@@ -30,6 +33,7 @@ pub mod order;
 pub mod organization;
 pub mod password;
 pub mod profile;
+pub mod question;
 pub mod rate;
 pub mod registration;
 pub mod release;
@@ -92,6 +96,9 @@ pub enum StoreError {
     /// Bản đã gửi duyệt hoặc đã xuất bản.
     #[error("phiên bản đã khóa")]
     VersionLocked,
+    /// Câu trong bài chưa trả lời xong: (mã khối, câu lỗi).
+    #[error("bài chưa làm xong")]
+    Unfinished(Vec<(String, &'static str)>),
     #[error("phiên bản còn chỗ thiếu")]
     VersionIncomplete,
     #[error("câu hỏi đã dùng")]

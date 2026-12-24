@@ -28,7 +28,7 @@ pub struct AssetRef {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Raw {
+pub(crate) struct Raw {
     id: String,
     #[serde(rename = "type")]
     kind: String,
@@ -37,13 +37,13 @@ struct Raw {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Text {
+pub(crate) struct Text {
     doc: Value,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Image {
+pub(crate) struct Image {
     #[serde(deserialize_with = "Option::deserialize")]
     asset_id: Option<Uuid>,
     alt: String,
@@ -54,7 +54,7 @@ struct Image {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Video {
+pub(crate) struct Video {
     #[serde(deserialize_with = "Option::deserialize")]
     asset_id: Option<Uuid>,
     title: String,
@@ -65,7 +65,7 @@ struct Video {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct File {
+pub(crate) struct File {
     #[serde(deserialize_with = "Option::deserialize")]
     asset_id: Option<Uuid>,
     label: String,
@@ -73,41 +73,41 @@ struct File {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Answer {
-    id: String,
-    text: String,
-    correct: bool,
+pub(crate) struct Answer {
+    pub(crate) id: String,
+    pub(crate) text: String,
+    pub(crate) correct: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Quiz {
-    prompt: String,
-    multiple: bool,
-    options: Vec<Answer>,
-    explanation: String,
+pub(crate) struct Quiz {
+    pub(crate) prompt: String,
+    pub(crate) multiple: bool,
+    pub(crate) options: Vec<Answer>,
+    pub(crate) explanation: String,
     #[serde(rename = "mustPass")]
-    _must_pass: bool,
+    pub(crate) must_pass: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Choice {
-    id: String,
-    text: String,
-    feedback: String,
-    best: bool,
+pub(crate) struct Choice {
+    pub(crate) id: String,
+    pub(crate) text: String,
+    pub(crate) feedback: String,
+    pub(crate) best: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Scenario {
-    situation: String,
-    question: String,
-    choices: Vec<Choice>,
+pub(crate) struct Scenario {
+    pub(crate) situation: String,
+    pub(crate) question: String,
+    pub(crate) choices: Vec<Choice>,
 }
 
-enum Data {
+pub(crate) enum Data {
     Text(Text),
     Image(Image),
     Video(Video),
@@ -117,13 +117,13 @@ enum Data {
 }
 
 /// Lỗi trong một khối: (trường, câu lỗi); trường rỗng là cả khối.
-type Fault = (&'static str, &'static str);
+pub(crate) type Fault = (&'static str, &'static str);
 
 fn parse<T: DeserializeOwned>(data: Value) -> Result<T, Fault> {
     serde_json::from_value(data).map_err(|_| ("data", "Khối sai cấu trúc hoặc có trường lạ."))
 }
 
-fn read(value: &Value) -> Result<(String, Data), Fault> {
+pub(crate) fn read(value: &Value) -> Result<(String, Data), Fault> {
     let raw: Raw = serde_json::from_value(value.clone()).map_err(|_| ("", "Khối sai cấu trúc hoặc có trường lạ."))?;
     let data = match raw.kind.as_str() {
         "text" => Data::Text(parse(raw.data)?),

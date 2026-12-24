@@ -154,6 +154,15 @@ async fn carry_over(db: &mut PgConnection, old: Uuid, new: Uuid) -> Result<(), S
     .bind(new)
     .execute(&mut *db)
     .await?;
+    sqlx::query(
+        "insert into lesson_progress (enrollment_id, lesson_id, last_block, answers, started_at, completed_at, updated_at)
+         select $2, lesson_id, last_block, answers, started_at, completed_at, updated_at
+         from lesson_progress where enrollment_id = $1 on conflict do nothing",
+    )
+    .bind(old)
+    .bind(new)
+    .execute(&mut *db)
+    .await?;
     // Chuyên cần tính lại theo buổi của lớp mới; chỉ miễn chuyên cần là mang theo.
     sqlx::query(
         "insert into evidence (enrollment_id, criterion_id, status, detail, reason, recorded_by, recorded_at)

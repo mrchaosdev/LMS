@@ -37,7 +37,6 @@ async fn draft() -> Course {
     let (status, course) = app.post(&owner, "/api/courses", Some(body)).await;
     assert_eq!(status, StatusCode::CREATED);
     let (course_id, version) = (text(&course["id"]), text(&course["openVersionId"]));
-    sqlx::query("update courses set hours = 4").execute(&app.pool).await.expect("số giờ");
     let body = json!({ "chapter": "Chương 1", "title": "Bài 1" });
     let (status, lesson) = app.post(&owner, &format!("/api/course-versions/{version}/lessons"), Some(body)).await;
     assert_eq!(status, StatusCode::CREATED);

@@ -87,6 +87,33 @@ pub(crate) async fn editable_lesson(db: &mut PgConnection, actor: Uuid, lesson_i
     Ok(version)
 }
 
+pub(crate) async fn version_of_exam(db: &mut PgConnection, exam_id: Uuid) -> Result<Uuid, StoreError> {
+    sqlx::query_scalar("select version_id from exams where id = $1")
+        .bind(exam_id)
+        .fetch_optional(db)
+        .await?
+        .ok_or(StoreError::NotFound)
+}
+
+/// Như `editable_lesson` cho bài thi.
+pub(crate) async fn editable_exam(db: &mut PgConnection, actor: Uuid, exam_id: Uuid) -> Result<Version, StoreError> {
+    let version_id = version_of_exam(&mut *db, exam_id).await?;
+    let version = editable(&mut *db, actor, version_id).await?;
+    version_of_exam(db, exam_id).await?;
+    Ok(version)
+}
+
+/// Khóa học người gọi quản lý; không thì `NotFound`.
+pub(crate) async fn require_course(db: &mut PgConnection, actor: Uuid, course_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query_scalar::<_, Uuid>(concat!("select c.id from courses c where c.id = $2 and ", manages!()))
+        .bind(actor)
+        .bind(course_id)
+        .fetch_optional(db)
+        .await?
+        .ok_or(StoreError::NotFound)?;
+    Ok(())
+}
+
 /// Mục lục hoặc điều kiện đã đổi.
 pub(crate) async fn touch(db: &mut PgConnection, version_id: Uuid) -> Result<(), StoreError> {
     sqlx::query("update course_versions set row_version = row_version + 1 where id = $1")

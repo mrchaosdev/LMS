@@ -11,7 +11,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::{
-    Problem,
+    AppState, Problem, asset,
     auth::CurrentUser,
     ids::Ids,
     input::{reason, term, text},
@@ -88,11 +88,12 @@ pub async fn create_draft(
 }
 
 pub async fn delete_draft(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     Ids(version_id): Ids<Uuid>,
 ) -> Result<StatusCode, Problem> {
-    workspace::delete_draft(&pool, user, version_id).await?;
+    let orphaned = workspace::delete_draft(&state.pool, user, version_id).await?;
+    asset::discard(&state.config, orphaned).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

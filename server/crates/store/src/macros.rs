@@ -155,3 +155,42 @@ macro_rules! reviews_course {
            where rv.user_id = $1 and rv.role = 'course_owner' and rv.organization_id is null))"
     };
 }
+
+/// `Asset` của tệp `a`, còn `prefix` để `api` ký liên kết. `usedIn` đếm theo bài, bản chép không tính thêm.
+macro_rules! asset_json {
+    () => {
+        concat!(
+            "jsonb_build_object('id', a.id, 'kind', a.kind, 'fileName', a.file_name, 'mime', a.mime, 'bytes', a.bytes,
+               'prefix', a.storage_prefix,
+               'usedIn', (select count(distinct ul.lineage_id) from lesson_assets ua
+                          join lessons ul on ul.id = ua.lesson_id where ua.asset_id = a.id),
+               'createdAt', ",
+            utc!("a.created_at"),
+            ", 'uploadedBy', (select u.full_name from users u where u.id = a.uploaded_by))"
+        )
+    };
+}
+
+/// `BankQuestion` của câu `q`. `locked` theo đúng điều kiện của trigger `questions_guard`.
+macro_rules! bank_question {
+    () => {
+        concat!(
+            "jsonb_build_object('id', q.id, 'rowVersion', q.row_version, 'kind', q.kind, 'topic', q.topic,
+               'difficulty', q.difficulty, 'text', coalesce(q.prompt->>'text', ''),
+               'options', (select coalesce(jsonb_agg(jsonb_build_object('id', o.item->'id', 'text', o.item->'text')
+                               order by o.n), '[]'::jsonb)
+                           from jsonb_array_elements(q.options) with ordinality as o(item, n)),
+               'answer', coalesce(q.answer_key, '[]'::jsonb), 'explanation', q.explanation,
+               'retired', q.retired_at is not null,
+               'locked', exists (select 1 from exam_questions lq join exams lx on lx.id = lq.exam_id
+                                 join course_versions lv on lv.id = lx.version_id
+                                 where lq.question_id = q.id and lv.status <> 'draft')
+                         or exists (select 1 from answers an where an.question_id = q.id),
+               'usedIn', (select count(distinct ux.lineage_id) from exam_questions uq
+                          join exams ux on ux.id = uq.exam_id where uq.question_id = q.id),
+               'createdAt', ",
+            utc!("q.created_at"),
+            ")"
+        )
+    };
+}

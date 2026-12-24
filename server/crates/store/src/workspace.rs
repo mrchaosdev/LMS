@@ -213,7 +213,8 @@ pub async fn create_draft(pool: &PgPool, actor: Uuid, course_id: Uuid) -> Result
 }
 
 /// Bỏ bản nháp. Khóa chưa có phiên bản nào khác thì bỏ luôn khóa.
-pub async fn delete_draft(pool: &PgPool, actor: Uuid, version_id: Uuid) -> Result<(), StoreError> {
+/// Trả tiền tố kho của các tệp đã xóa khỏi database, để `api` dọn đĩa.
+pub async fn delete_draft(pool: &PgPool, actor: Uuid, version_id: Uuid) -> Result<Vec<String>, StoreError> {
     let mut tx = pool.begin().await?;
     let course_id = authoring::read(&mut tx, actor, version_id).await?.course_id;
     lock_course(&mut tx, actor, course_id).await?;
@@ -237,10 +238,14 @@ pub async fn delete_draft(pool: &PgPool, actor: Uuid, version_id: Uuid) -> Resul
         .bind(course_id)
         .fetch_one(&mut *tx)
         .await?;
+    let mut orphaned = Vec::new();
     if !left {
-        const COURSE: [&str; 3] = [
+        orphaned = sqlx::query_scalar("delete from assets where course_id = $1 returning storage_prefix")
+            .bind(course_id)
+            .fetch_all(&mut *tx)
+            .await?;
+        const COURSE: [&str; 2] = [
             "delete from questions where course_id = $1",
-            "delete from assets where course_id = $1",
             "delete from courses where id = $1",
         ];
         for sql in COURSE {
@@ -249,5 +254,5 @@ pub async fn delete_draft(pool: &PgPool, actor: Uuid, version_id: Uuid) -> Resul
         audit::record(&mut tx, Some(actor), None, "course.deleted", "course", &course_id.to_string(), json!({})).await?;
     }
     tx.commit().await?;
-    Ok(())
+    Ok(orphaned)
 }

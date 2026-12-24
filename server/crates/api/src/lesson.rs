@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{AppState, Problem, auth::CurrentUser, content, ids::Ids, input::text};
+use crate::{AppState, Problem, asset, auth::CurrentUser, content, ids::Ids, input::text};
 
 type Body<T> = Result<Json<T>, JsonRejection>;
 
@@ -25,13 +25,7 @@ fn signed(state: &AppState, mut draft: Value) -> Result<Json<Value>, Problem> {
         let preview = format!("{base}{}", part(scorm, "launchHref"));
         *scorm = json!({ "packageId": scorm["packageId"], "title": scorm["title"], "previewUrl": preview });
     }
-    for asset in draft.get_mut("assets").and_then(Value::as_array_mut).into_iter().flatten() {
-        let url = content::signed_file(&state.config, part(asset, "prefix"), part(asset, "fileName"))?;
-        if let Some(fields) = asset.as_object_mut() {
-            fields.remove("prefix");
-            fields.insert("url".into(), url.into());
-        }
-    }
+    asset::sign_all(&state.config, draft.get_mut("assets"))?;
     Ok(Json(draft))
 }
 

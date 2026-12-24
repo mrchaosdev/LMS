@@ -1,6 +1,7 @@
 //! HTTP. Handler chỉ làm ba việc: đọc đầu vào, gọi store, đổi kết quả thành JSON.
 mod account;
 mod admin;
+mod asset;
 mod attempt;
 mod auth;
 mod authoring;
@@ -20,6 +21,7 @@ mod import;
 mod input;
 mod invitation;
 mod jobs;
+mod learning;
 mod lesson;
 mod limit;
 mod marking;
@@ -28,15 +30,18 @@ mod mfa;
 mod order;
 mod organization;
 mod origin;
+mod package;
 mod paging;
 mod password;
 mod problem;
+mod question;
 mod registration;
 mod release;
 mod review;
 mod scorm;
 mod seat;
 mod totp;
+mod upload;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -165,6 +170,18 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/courses", get(course::list))
         .route("/admin/courses/{course_id}/listing", get(course::listing).put(course::save))
         .route("/me/enrollments/{enrollment_id}", get(me::detail))
+        // Tệp đọc theo luồng, tự giới hạn theo loại trong handler.
+        .route("/courses/{course_id}/assets", get(asset::list).post(asset::upload).layer(DefaultBodyLimit::disable()))
+        .route("/assets/{asset_id}", delete(asset::remove))
+        .route("/courses/{course_id}/questions", get(question::list).post(question::create))
+        .route("/questions/{question_id}", put(question::save))
+        .route("/questions/{question_id}/retired", put(question::retire))
+        .route("/course-versions/{version_id}/exams", post(question::add_exam))
+        .route("/exams/{exam_id}", get(question::get_exam).put(question::save_exam).delete(question::delete_exam))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}", get(learning::open))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/position", put(learning::position))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/answers", post(learning::answer))
+        .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/completion", post(learning::complete))
         .route("/courses", post(authoring::create_course))
         .route("/courses/{course_id}", get(authoring::workspace))
         .route("/courses/{course_id}/owner", put(authoring::set_owner))
@@ -180,6 +197,8 @@ pub fn router(state: AppState) -> Router {
             get(lesson::get).put(lesson::save).delete(lesson::remove).layer(DefaultBodyLimit::max(1536 * 1024)),
         )
         .route("/lessons/{lesson_id}/copy", post(lesson::copy))
+        .route("/lessons/{lesson_id}/scorm.zip", get(package::lesson))
+        .route("/course-versions/{version_id}/scorm.zip", get(package::version))
         .route("/course-versions/{version_id}/check", get(review::check))
         .route("/course-versions/{version_id}/changes", get(review::changes))
         .route("/course-versions/{version_id}/submission", post(review::submit))

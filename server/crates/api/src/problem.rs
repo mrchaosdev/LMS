@@ -82,6 +82,11 @@ impl From<StoreError> for Problem {
             StoreError::Invalid { field, message } => Self::invalid().with_field(field, message),
             StoreError::Field(key, message) => Self::invalid().with_key(key, message),
             StoreError::Forbidden => Self::forbidden(),
+            StoreError::Unfinished(blocks) => {
+                let mut problem = Self::invalid();
+                problem.fields = blocks.into_iter().map(|(id, message)| (format!("blocks.{id}").into(), message)).collect();
+                problem
+            }
             StoreError::VersionLocked => {
                 Self::new(StatusCode::CONFLICT, "version_locked", "Phiên bản đã gửi duyệt hoặc đã xuất bản, không sửa được.")
             }

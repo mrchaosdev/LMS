@@ -1,16 +1,14 @@
-use std::{fs::File, io::BufReader, path::PathBuf};
+use std::{fs::File, io::BufReader};
 
 use axum::{Json, body::Body, extract::{State, rejection::JsonRejection}, http::StatusCode};
-use http_body_util::BodyExt;
 use lms_integrations::storage::Storage;
 use lms_scorm::{Limits, Rejection, Unpacker};
 use lms_store::{PgPool, scorm};
 use percent_encoding::utf8_percent_encode;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::{AppState, Problem, auth::CurrentUser, content::{self, SEGMENT}, ids::Ids};
+use crate::{AppState, Problem, auth::CurrentUser, content::{self, SEGMENT}, ids::Ids, upload::{self, Upload}};
 
 #[derive(Serialize)]
 pub struct Imported {
@@ -44,23 +42,13 @@ pub struct Saved {
     sequence: i64,
 }
 
-/// Tệp tải lên tạm thời, tự xóa khi xong hoặc khi lỗi.
-struct Upload {
-    path: PathBuf,
-    sha256: [u8; 32],
-}
-
-impl Drop for Upload {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
-}
 
 pub async fn import(State(state): State<AppState>, CurrentUser(user): CurrentUser, body: Body) -> Result<(StatusCode, Json<Imported>), Problem> {
     if !scorm::can_import(&state.pool, user).await? {
         return Err(Problem::forbidden());
     }
-    let upload = receive(&state, body).await?;
+    let too_large = Problem::package_rejected(Rejection::PackedTooLarge.message());
+    let upload = upload::receive(&state, body, Limits::default().max_packed_bytes, too_large).await?;
     if let Some(p) = scorm::package_by_hash(&state.pool, &upload.sha256).await? {
         return Ok((StatusCode::OK, Json(Imported { id: p.id, title: p.title })));
     }
@@ -87,28 +75,6 @@ pub async fn import(State(state): State<AppState>, CurrentUser(user): CurrentUse
     added?;
     let p = scorm::package_by_hash(&state.pool, &sha256).await?.ok_or(lms_store::StoreError::NotFound)?;
     Ok((StatusCode::OK, Json(Imported { id: p.id, title: p.title })))
-}
-
-/// Ghi thân yêu cầu ra tệp tạm, dừng ngay khi quá giới hạn, vừa ghi vừa tính SHA-256.
-async fn receive(state: &AppState, mut body: Body) -> Result<Upload, Problem> {
-    use tokio::io::AsyncWriteExt;
-    let dir = state.config.storage_dir.join("_upload");
-    tokio::fs::create_dir_all(&dir).await.map_err(Problem::internal)?;
-    let mut upload = Upload { path: dir.join(Uuid::new_v4().simple().to_string()), sha256: [0; 32] };
-    let mut file = tokio::fs::File::create_new(&upload.path).await.map_err(Problem::internal)?;
-    let (mut hash, mut size, limit) = (Sha256::new(), 0u64, Limits::default().max_packed_bytes);
-    while let Some(frame) = body.frame().await {
-        let Ok(chunk) = frame.map_err(|_| Problem::invalid())?.into_data() else { continue };
-        size += chunk.len() as u64;
-        if size > limit {
-            return Err(Problem::package_rejected(Rejection::PackedTooLarge.message()));
-        }
-        hash.update(&chunk);
-        file.write_all(&chunk).await.map_err(Problem::internal)?;
-    }
-    file.flush().await.map_err(Problem::internal)?;
-    upload.sha256 = hash.finalize().into();
-    Ok(upload)
 }
 
 /// Kiểm trọn gói rồi mới ghi vào kho. Lỗi giữa chừng thì dọn sạch.

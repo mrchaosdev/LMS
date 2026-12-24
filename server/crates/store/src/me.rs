@@ -68,8 +68,11 @@ pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result
            'lessons', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'chapter', l.chapter,
                           'position', l.position, 'title', l.title, 'required', l.required,
                           'scorm', l.scorm_package_id is not null,
-                          'status', coalesce(st.lesson_status, 'not attempted')) order by l.position), '[]'::jsonb)
+                          'status', coalesce(st.lesson_status, case when pr.completed_at is not null then 'completed'
+                              when pr.lesson_id is not null then 'incomplete' end, 'not attempted'))
+                          order by l.position), '[]'::jsonb)
                        from lessons l left join scorm_states st on st.lesson_id = l.id and st.enrollment_id = e.id
+                       left join lesson_progress pr on pr.lesson_id = l.id and pr.enrollment_id = e.id
                        where l.version_id = cl.version_id),
            'exams', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title,
                         'durationMinutes', x.duration_minutes, 'passPercent', x.pass_percent,

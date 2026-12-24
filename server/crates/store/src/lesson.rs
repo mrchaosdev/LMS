@@ -15,13 +15,9 @@ async fn view(db: &mut PgConnection, lesson_id: Uuid) -> Result<Value, StoreErro
            'chapter', l.chapter, 'title', l.title, 'required', l.required, 'minutes', l.minutes, 'blocks', l.blocks,
            'scorm', (select jsonb_build_object('packageId', p.id, 'title', p.title, 'prefix', p.storage_prefix,
                        'launchHref', p.launch_href) from scorm_packages p where p.id = l.scorm_package_id),
-           'assets', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind,
-                        'fileName', a.file_name, 'mime', a.mime, 'bytes', a.bytes, 'prefix', a.storage_prefix,
-                        'usedIn', (select count(*) from lesson_assets n where n.asset_id = a.id),
-                        'createdAt', ",
-        utc!("a.created_at"),
-        ", 'uploadedBy', (select u.full_name from users u where u.id = a.uploaded_by))
-                        order by a.file_name, a.id), '[]'::jsonb)
+           'assets', (select coalesce(jsonb_agg(",
+        asset_json!(),
+        " order by a.file_name, a.id), '[]'::jsonb)
                       from lesson_assets la join assets a on a.id = la.asset_id where la.lesson_id = l.id))
          from lessons l where l.id = $1"
     ))
@@ -36,6 +32,38 @@ pub async fn get(pool: &PgPool, actor: Uuid, lesson_id: Uuid) -> Result<Value, S
     let version_id = authoring::version_of_lesson(&mut db, lesson_id).await?;
     authoring::read(&mut db, actor, version_id).await?;
     view(&mut db, lesson_id).await
+}
+
+/// Phiên bản chứa bài. Chưa kiểm quyền, chỉ dùng để gọi tiếp hàm có kiểm.
+pub async fn version_of(pool: &PgPool, lesson_id: Uuid) -> Result<Uuid, StoreError> {
+    authoring::version_of_lesson(&mut *pool.acquire().await?, lesson_id).await
+}
+
+/// Bài tự soạn kèm tệp để xuất gói, theo thứ tự trong bản. `lesson_id` rỗng là mọi bài của bản.
+/// Chỉ chủ khóa và quản trị.
+pub async fn for_export(
+    pool: &PgPool,
+    actor: Uuid,
+    version_id: Uuid,
+    lesson_id: Option<Uuid>,
+) -> Result<Vec<Value>, StoreError> {
+    let mut db = pool.acquire().await?;
+    if !authoring::read(&mut db, actor, version_id).await?.manages {
+        return Err(StoreError::NotFound);
+    }
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "select id from lessons where version_id = $1 and blocks is not null and ($2::uuid is null or id = $2)
+         order by position",
+    )
+    .bind(version_id)
+    .bind(lesson_id)
+    .fetch_all(&mut *db)
+    .await?;
+    let mut drafts = Vec::with_capacity(ids.len());
+    for id in ids {
+        drafts.push(view(&mut db, id).await?);
+    }
+    Ok(drafts)
 }
 
 async fn require_room(db: &mut PgConnection, version_id: Uuid, field: &'static str) -> Result<(), StoreError> {

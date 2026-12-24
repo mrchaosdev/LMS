@@ -27,13 +27,13 @@ if (process.argv[2] === "reset") {
   const pkg = await fetch(`${base}/scorm/packages`, { method: "POST", body, headers: { ...headers, "Content-Type": "application/zip" } });
   if (!pkg.ok) throw new Error(`nhập gói mẫu: ${pkg.status}`);
   const { id } = await pkg.json();
-  for (const f of ["class.sql", "catalog.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
+  for (const f of ["class.sql", "catalog.sql", "orders.sql", "authoring.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
   // Phiên có token đoán được chỉ dành cho test tự động.
   psql(name, ["-c", "delete from sessions"]);
   // Nạp lại thì giữ mật khẩu cũ.
   const login = join(root, ".dev-login");
   const password = (existsSync(login) && /: (\S+-dev)$/m.exec(readFileSync(login, "utf8"))?.[1]) || randomBytes(9).toString("base64url") + "-dev";
-  const people = ["dieu-phoi", "giang-vien", "quan-tri", "hoc-vien-1", "hoc-vien-2", "tai-chinh"].map((p) => `${p}@example.test`).concat("nhan-su@thep.example.test", "nhan-su@thucpham.example.test");
+  const people = ["dieu-phoi", "giang-vien", "quan-tri", "hoc-vien-1", "hoc-vien-2", "tai-chinh", "chu-khoa", "nguoi-duyet"].map((p) => `${p}@example.test`).concat("nhan-su@thep.example.test", "nhan-su@thucpham.example.test");
   for (const email of people) {
     const token = randomBytes(32).toString("base64url");
     const hash = createHash("sha256").update(token).digest("hex");

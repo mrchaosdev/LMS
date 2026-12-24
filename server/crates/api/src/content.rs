@@ -7,7 +7,9 @@ use axum::{
     routing::get,
 };
 use hmac::{Hmac, KeyInit, Mac};
+use lms_domain::filetype;
 use lms_integrations::storage::Storage;
+use lms_store::asset;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::Sha256;
 use time::OffsetDateTime;
@@ -23,6 +25,7 @@ pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_'
 pub fn content_router(state: AppState) -> Router {
     Router::new()
         .route("/p/{link}/{prefix}/{*path}", get(package_file))
+        .route("/f/{link}/{prefix}", get(asset_file))
         .route("/player/{file}", get(player_file))
         .with_state(state)
 }
@@ -33,17 +36,64 @@ fn mac(key: &[u8; 32], expires: i64, prefix: &str) -> Option<Hmac<Sha256>> {
     Some(mac)
 }
 
-/// `https://nội-dung/p/<hạn>.<chữ ký>/<tiền tố>/`
-pub(crate) fn signed_base(config: &AppConfig, prefix: &str) -> Result<String, Problem> {
+/// `<hạn>.<chữ ký>` cho `subject`.
+fn signature(config: &AppConfig, subject: &str) -> Result<String, Problem> {
     let expires = OffsetDateTime::now_utc().unix_timestamp() + LINK_SECONDS;
-    let mac = mac(&config.link_key, expires, prefix).ok_or_else(|| Problem::internal("khóa ký sai độ dài"))?;
+    let mac = mac(&config.link_key, expires, subject).ok_or_else(|| Problem::internal("khóa ký sai độ dài"))?;
     let signature: String = mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect();
-    Ok(format!("{}/p/{expires}.{signature}/{prefix}/", config.content_origin))
+    Ok(format!("{expires}.{signature}"))
 }
 
-/// Như `signed_base`, trỏ thẳng tới một tệp của tiền tố.
-pub(crate) fn signed_file(config: &AppConfig, prefix: &str, name: &str) -> Result<String, Problem> {
-    Ok(format!("{}{}", signed_base(config, prefix)?, utf8_percent_encode(name, SEGMENT)))
+/// `https://nội-dung/p/<hạn>.<chữ ký>/<tiền tố>/`, cho gói SCORM.
+pub(crate) fn signed_base(config: &AppConfig, prefix: &str) -> Result<String, Problem> {
+    Ok(format!("{}/p/{}/{prefix}/", config.content_origin, signature(config, prefix)?))
+}
+
+/// Chữ ký của tệp khóa học khác chủ đề với gói, nên liên kết loại này không mở được loại kia.
+fn asset_subject(prefix: &str) -> String {
+    format!("asset:{prefix}")
+}
+
+pub(crate) fn signed_asset(config: &AppConfig, prefix: &str) -> Result<String, Problem> {
+    Ok(format!("{}/f/{}/{prefix}", config.content_origin, signature(config, &asset_subject(prefix))?))
+}
+
+async fn asset_file(State(state): State<AppState>, Path((link, prefix)): Path<(String, String)>, request: Request) -> Response {
+    let now = OffsetDateTime::now_utc().unix_timestamp();
+    if !link_ok(&state.config.link_key, &link, &asset_subject(&prefix), now) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let found = match asset::served(&state.pool, &prefix).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(e) => return Problem::from(e).into_response(),
+    };
+    let Some(extension) = filetype::mime_extension(&found.mime) else { return StatusCode::NOT_FOUND.into_response() };
+    let storage = crate::asset::storage(&state.config);
+    let Some(file) = storage.locate(&prefix, &format!("file.{extension}")) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(response) = ServeFile::new(file).oneshot(request).await;
+    let mut response = response.into_response();
+    let how = if found.kind == "document" { "attachment" } else { "inline" };
+    let disposition = format!(
+        "{how}; filename=\"tep.{extension}\"; filename*=UTF-8''{}",
+        utf8_percent_encode(&found.file_name, SEGMENT)
+    );
+    let served = response.status().is_success();
+    let headers = response.headers_mut();
+    let values = [
+        (header::CONTENT_TYPE, served.then_some(found.mime.as_str())),
+        (header::CONTENT_DISPOSITION, served.then_some(disposition.as_str())),
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, Some(state.config.app_origin.as_str())),
+    ];
+    for (name, value) in values {
+        if let Some(Ok(value)) = value.map(HeaderValue::from_str) {
+            headers.insert(name, value);
+        }
+    }
+    let policy = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox";
+    guarded(response, policy, "private, max-age=14400")
 }
 
 fn link_ok(key: &[u8; 32], link: &str, prefix: &str, now: i64) -> bool {
