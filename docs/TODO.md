@@ -95,6 +95,7 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 | GĐ1 | 7/7 ĐẠT, 3 lần sửa | Lớp 24 người, danh mục, trợ năng, bài học |
 | GĐ2 | 7/7 ĐẠT, 1 lần sửa | 71 test máy chủ, nhập Excel 200 người, chạy lại 18 test web |
 | GĐ3 | 8/8 ĐẠT, 1 lần sửa | 87 test máy chủ, soạn và duyệt, học bài tự soạn, xuất gói SCORM nhập lại, chạy lại 20 test web |
+| GĐ5 | 8/8 ĐẠT, 1 lần sửa | Video xem tiếp đúng giây, nộp bài tới phúc khảo, chạy lại 23 test web cũ. Lỗi thật bắt được: ghi chú mất giây video |
 
 ## Quyết định tự đưa ra
 - `git init` nhánh main, vì yêu cầu commit mà thư mục chưa là repo.

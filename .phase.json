@@ -1,31 +1,15 @@
 {
-  "phase": "GD5",
-  "step": "retest",
-  "done": [
-    "5.1",
-    "5.2",
-    "5.4",
-    "5.3",
-    "5.5",
-    "5.6",
-    "5.7"
-  ],
-  "results": {
-    "5-path": "ĐẠT",
-    "5-regrade": "ĐẠT",
-    "5-learn": "HỎNG",
-    "5-submit": "ĐẠT",
-    "5-schema": "ĐẠT",
-    "5-api": "HỎNG",
-    "5-domain": "ĐẠT",
-    "5-web": "ĐẠT"
-  },
+  "phase": "GD6",
+  "step": "contract",
+  "done": [],
+  "results": {},
   "retested": [],
   "finished": [
     "GD0",
     "GD1",
     "GD2",
-    "GD3"
+    "GD3",
+    "GD5"
   ],
   "history": [
     {
