@@ -40,7 +40,8 @@ pub enum ExportError {
 type Assets = HashMap<String, AssetSource>;
 
 fn extension(mime: &str) -> &'static str {
-    match mime {
+    // Phụ đề lưu kèm bảng mã: `text/vtt; charset=utf-8`.
+    match mime.split(';').next().unwrap_or_default() {
         "image/png" => "png",
         "image/jpeg" => "jpg",
         "image/webp" => "webp",

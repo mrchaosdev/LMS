@@ -75,3 +75,29 @@ Rủi ro chấp nhận ở GĐ2:
 - Người đang giữ chỗ mời mà được ghi danh tay thì tạm tính hai lần trong sĩ số, tới khi nhận hoặc thu chỗ. Lệch về phía an toàn, không vượt sĩ số.
 - Người của doanh nghiệp chuyển lớp mà lớp mới bị hủy thì chỗ quay về lớp cũ, có thể vượt sĩ số nếu lớp cũ đã đầy.
 - Doanh nghiệp thấy đạt hay không đạt của từng người mình cử. Điều khoản với người học cần nói rõ, chờ pháp chế.
+
+## GĐ3, gói 3.6
+Rà bằng đọc mã. Kết quả chạy test xem `reports/GD3/`.
+
+| Mục | Kết quả | Chỗ kiểm |
+|---|---|---|
+| Ai đọc, ai sửa bản nội dung | Đạt. Chủ khóa và quản trị; người duyệt chỉ đọc khi bản đang chờ duyệt. Sai thì 404 | `server/crates/store/src/authoring.rs:28` |
+| Người gửi không tự duyệt | Đạt. Trừ quản trị, nhật ký ghi `selfApproved` | `server/crates/store/src/review.rs:166` |
+| Bản chờ duyệt, đã xuất bản không sửa được | Đạt. Chặn ở máy chủ và ở trigger database | `server/crates/store/src/authoring.rs:63`, `server/migrations/0006_authoring.sql` |
+| Chữ trong bài | Đạt. Chỉ nhận cây JSON với nút, dấu, thuộc tính có tên trong danh sách; không nhận HTML | `server/crates/domain/src/richdoc.rs:35` |
+| Liên kết trong bài | Đạt. Chỉ https và mailto, kiểm lúc lưu và lần nữa lúc xuất gói | `server/crates/domain/src/richdoc.rs:88`, `scorm/package/src/export.rs:270` |
+| Tệp tải lên | Đạt. Kiểm quyền trước khi đọc thân, loại theo chữ ký tệp, có trần dung lượng, không nhận SVG và HTML | `server/crates/api/src/asset.rs:74` |
+| Trả tệp ra trình duyệt | Đạt. Tên miền nội dung riêng, `nosniff`, CSP `sandbox`, tài liệu luôn tải về | `server/crates/api/src/content.rs:61` |
+| Liên kết tệp | Đạt. Ký HMAC, hạn 4 giờ, chữ ký của tệp không mở được gói SCORM và ngược lại | `server/crates/api/src/content.rs:53` |
+| Bài chỉ gắn được tệp của chính khóa đó | Đạt. Kiểm ở máy chủ và trigger | `server/crates/store/src/lesson.rs:164` |
+| Đáp án không lộ khi học | Đạt. Bỏ đáp án, giải thích, phản hồi trước khi gửi; khối đọc không được thì bỏ hẳn | `server/crates/domain/src/play.rs:10` |
+| Chấm và hoàn thành bài | Đạt. Máy chủ tự kiểm từng câu, không nhận trạng thái từ trình duyệt | `server/crates/store/src/learning.rs:156` |
+| Gói SCORM xuất ra | Đạt. Mọi chữ được mã hóa, đuôi tệp theo loại thật, chỉ chủ khóa và quản trị tải, 30 lần mỗi 15 phút | `scorm/package/src/export.rs`, `server/crates/api/src/package.rs:27` |
+
+Đã sửa khi rà: gói xuất ghi tệp phụ đề thành `.bin` nên video mất phụ đề ở hệ thống khác. Có test giữ.
+
+Rủi ro chấp nhận ở GĐ3:
+- Gói SCORM xuất ra chứa đáp án câu hỏi trong bài, vì chuẩn SCORM chấm ở trình duyệt. Bài thi tính điểm không nằm trong gói.
+- Liên kết tệp đã ký dùng được tới 4 giờ kể cả khi học viên vừa bị rút khỏi lớp.
+- Chưa có trần dung lượng kho cho mỗi khóa. Chỉ chủ khóa và quản trị tải lên được. Cần theo dõi đĩa khi vận hành.
+- Tệp PDF và văn phòng không quét virus.

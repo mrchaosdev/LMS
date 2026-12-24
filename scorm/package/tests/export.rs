@@ -40,6 +40,22 @@ fn exported_lesson_can_be_imported_again() {
 }
 
 #[test]
+fn captions_keep_their_extension() {
+    let clip = "00000000-0000-4000-8000-0000000000b1";
+    let captions = "00000000-0000-4000-8000-0000000000b2";
+    let asset = |name: &str, mime: &str| AssetSource { file_name: name.into(), mime: mime.into() };
+    let assets = HashMap::from([
+        (clip.to_owned(), asset("a.mp4", "video/mp4")),
+        (captions.to_owned(), asset("a.vtt", "text/vtt; charset=utf-8")),
+    ]);
+    let data = json!({ "assetId": clip, "title": "Cách móc dây", "captionsId": captions, "transcript": "" });
+    let lessons = [lesson("Video", json!([{ "id": "a", "type": "video", "data": data }]))];
+    let zip = export(Cursor::new(Vec::new()), "Khóa", &lessons, &assets, |_| Ok(Cursor::new(b"x".to_vec()))).expect("xuất gói").into_inner();
+    assert!(read(&zip, "lesson-1.html").contains(&format!("src=\"files/{captions}.vtt\"")));
+    assert_eq!(read(&zip, &format!("files/{captions}.vtt")), "x");
+}
+
+#[test]
 fn every_lesson_is_its_own_sco() {
     let zip = pack("Khóa", &[lesson("Một", json!([])), lesson("Hai", json!([]))]);
     assert_eq!(inspect(Cursor::new(&zip), &Limits::default()).err(), Some(Rejection::MultipleSco));
