@@ -1,6 +1,6 @@
 use axum::{Json, http::{StatusCode, header}, response::{IntoResponse, Response}};
 use lms_store::StoreError;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Lỗi trả cho trình duyệt. Chi tiết nội bộ chỉ ghi vào log.
 #[derive(Debug)]
@@ -8,17 +8,35 @@ pub struct Problem {
     status: StatusCode,
     code: &'static str,
     title: &'static str,
+    fields: Vec<(&'static str, &'static str)>,
 }
 
 impl Problem {
     const fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
-        Self { status, code, title }
+        Self { status, code, title, fields: Vec::new() }
+    }
+    /// Gắn câu lỗi cho một trường của thân gửi lên.
+    pub fn with_field(mut self, field: &'static str, message: &'static str) -> Self {
+        self.fields.push((field, message));
+        self
     }
     pub const fn unauthenticated() -> Self {
         Self::new(StatusCode::UNAUTHORIZED, "unauthenticated", "Phiên đã hết hạn. Đăng nhập lại để tiếp tục.")
     }
+    pub const fn bad_credentials() -> Self {
+        Self::new(StatusCode::UNAUTHORIZED, "bad_credentials", "Email hoặc mật khẩu không đúng.")
+    }
+    pub const fn mfa_required() -> Self {
+        Self::new(StatusCode::UNAUTHORIZED, "mfa_required", "Cần xác thực hai lớp để tiếp tục.")
+    }
+    pub const fn rate_limited() -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Bạn thử quá nhiều lần. Đợi 15 phút rồi thử lại.")
+    }
     pub const fn forbidden() -> Self {
         Self::new(StatusCode::FORBIDDEN, "forbidden", "Bạn không được thực hiện thao tác này.")
+    }
+    pub const fn conflict() -> Self {
+        Self::new(StatusCode::CONFLICT, "conflict", "Thao tác xung đột với dữ liệu hiện có.")
     }
     pub const fn invalid() -> Self {
         Self::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "Dữ liệu gửi lên không hợp lệ.")
@@ -40,6 +58,8 @@ impl From<StoreError> for Problem {
     fn from(e: StoreError) -> Self {
         match e {
             StoreError::NotFound => Self::new(StatusCode::NOT_FOUND, "not_found", "Không tìm thấy nội dung này."),
+            StoreError::Conflict => Self::conflict(),
+            StoreError::Invalid { field, message } => Self::invalid().with_field(field, message),
             StoreError::AttemptClosed => Self::new(StatusCode::CONFLICT, "attempt_closed", "Bài đã nộp, không sửa được nữa."),
             StoreError::DeadlinePassed => Self::new(StatusCode::CONFLICT, "deadline_passed", "Đã hết giờ làm bài."),
             StoreError::NoAttemptsLeft => Self::new(StatusCode::CONFLICT, "no_attempts_left", "Bạn đã hết lượt làm bài."),
@@ -53,7 +73,10 @@ impl From<StoreError> for Problem {
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
-        let body = json!({ "code": self.code, "status": self.status.as_u16(), "title": self.title });
+        let mut body = json!({ "code": self.code, "status": self.status.as_u16(), "title": self.title });
+        if !self.fields.is_empty() {
+            body["fields"] = self.fields.iter().map(|(k, v)| ((*k).into(), Value::from(*v))).collect::<serde_json::Map<_, _>>().into();
+        }
         (self.status, [(header::CONTENT_TYPE, "application/problem+json")], Json(body)).into_response()
     }
 }

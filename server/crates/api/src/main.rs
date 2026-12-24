@@ -1,4 +1,4 @@
-use std::{env, error::Error, path::PathBuf, sync::Arc, time::Duration};
+use std::{env, error::Error, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use lms_api::{AppConfig, AppState};
 use sqlx::postgres::PgPoolOptions;
@@ -14,6 +14,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         link_key: parse_key(&required("LMS_LINK_KEY")?).ok_or("LMS_LINK_KEY phải là 64 ký tự hex")?,
         storage_dir: PathBuf::from(required("LMS_STORAGE_DIR")?),
         player_dir: PathBuf::from(required("LMS_PLAYER_DIR")?),
+        secret_key: parse_key(&required("LMS_SECRET_KEY")?).ok_or("LMS_SECRET_KEY phải là 64 ký tự hex")?,
+        mail_dir: PathBuf::from(required("LMS_MAIL_DIR")?),
+        trust_proxy: env::var("LMS_TRUST_PROXY").is_ok_and(|v| v == "1"),
     };
     if config.app_origin == config.content_origin {
         return Err("LMS_CONTENT_ORIGIN phải khác LMS_APP_ORIGIN".into());
@@ -36,7 +39,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     });
     tracing::info!(%addr, "đã sẵn sàng");
-    axum::serve(listener, lms_api::router(state))
+    let app = lms_api::router(state).into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

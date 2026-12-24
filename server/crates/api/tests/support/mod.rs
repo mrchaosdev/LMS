@@ -4,7 +4,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use axum::{Router, body::Body, http::{Method, Request, StatusCode, header}};
+use axum::{Router, body::Body, http::{HeaderMap, Method, Request, StatusCode, header}};
 use http_body_util::BodyExt;
 use lms_api::{AppConfig, AppState};
 use serde_json::Value;
@@ -83,6 +83,9 @@ impl TestApp {
             link_key: [7; 32],
             storage_dir: database.dir.join("storage"),
             player_dir: database.dir.join("player"),
+            secret_key: [9; 32],
+            mail_dir: database.dir.join("mail"),
+            trust_proxy: false,
         };
         std::fs::create_dir_all(&config.storage_dir).expect("thư mục lưu tạm");
         std::fs::create_dir_all(&config.player_dir).expect("thư mục trình chạy tạm");
@@ -155,6 +158,19 @@ impl TestApp {
         origin: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
+        let (status, _, value) = self.send_raw(method, path, cookie, origin, body).await;
+        (status, value)
+    }
+
+    /// Như `send`, trả thêm header để đọc `Set-Cookie`.
+    pub async fn send_raw(
+        &self,
+        method: Method,
+        path: &str,
+        cookie: Option<&str>,
+        origin: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
         let mut request = Request::builder().method(method).uri(path);
         if let Some(cookie) = cookie {
             request = request.header(header::COOKIE, cookie);
@@ -171,8 +187,9 @@ impl TestApp {
         };
         let response = self.router.clone().oneshot(request.body(body).expect("request")).await.expect("router");
         let status = response.status();
+        let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.expect("thân phản hồi").to_bytes();
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        (status, headers, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
     }
 
     pub async fn get(&self, user: &TestUser, path: &str) -> (StatusCode, Value) {

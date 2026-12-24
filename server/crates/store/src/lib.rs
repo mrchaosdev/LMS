@@ -1,7 +1,14 @@
 //! Nơi duy nhất chứa SQL. Mọi hàm đọc dữ liệu học viên đều nhận người gọi và lọc trong SQL.
+pub mod account;
+pub mod admin;
 pub mod attempt;
+pub mod audit;
 pub mod exam;
 pub mod grading;
+pub mod jobs;
+pub mod mfa;
+pub mod password;
+pub mod rate;
 pub mod scorm;
 pub mod session;
 
@@ -12,6 +19,11 @@ pub enum StoreError {
     /// Không tồn tại hoặc không có quyền xem. Cố ý không phân biệt.
     #[error("không tìm thấy")]
     NotFound,
+    #[error("xung đột")]
+    Conflict,
+    /// Một trường trỏ tới thứ không hợp lệ.
+    #[error("dữ liệu không hợp lệ: {field}")]
+    Invalid { field: &'static str, message: &'static str },
     #[error("bài đã nộp")]
     AttemptClosed,
     #[error("hết lượt thi")]

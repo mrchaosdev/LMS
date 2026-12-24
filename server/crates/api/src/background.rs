@@ -1,22 +1,34 @@
 //! Tác vụ nền chạy trong mọi bản ứng dụng; `skip locked` chia việc giữa các bản.
 use std::time::Duration;
 
-use lms_store::{PgPool, StoreError, grading};
+use lms_store::{PgPool, StoreError, grading, session};
 use tokio::{task::JoinHandle, time::MissedTickBehavior};
 
-use crate::AppState;
+use crate::{AppState, jobs::run_jobs};
 
 const BATCH: i64 = 500;
+/// Số nhịp 2 giây giữa hai lần dọn dữ liệu quá hạn.
+const PURGE_EVERY: u32 = 300;
 
 pub fn spawn_background(state: AppState) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(2));
         tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut round = 0u32;
         loop {
             tick.tick().await;
             if let Err(e) = submit_expired(&state.pool).await {
                 tracing::error!(error = %e, "không đọc được lượt thi quá hạn");
             }
+            if let Err(e) = run_jobs(&state).await {
+                tracing::error!(error = %e, "không chạy được hàng việc");
+            }
+            if round % PURGE_EVERY == 0
+                && let Err(e) = session::purge_expired(&state.pool).await
+            {
+                tracing::error!(error = %e, "không dọn được dữ liệu quá hạn");
+            }
+            round = round.wrapping_add(1);
         }
     })
 }
