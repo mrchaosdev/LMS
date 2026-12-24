@@ -1,13 +1,15 @@
-//! Nhập gói SCORM 1.2: kiểm gói zip, tìm trang chạy và đọc nội dung tệp theo luồng.
+//! Nhập gói SCORM 1.2: kiểm gói zip, tìm trang chạy và đọc nội dung tệp theo luồng. Xuất bài tự soạn ra gói.
 //! Không tự ghi kho, không gọi mạng. Giới hạn và danh sách từ chối: docs/SECURITY.md, mục SCORM.
 
 mod error;
+mod export;
 mod inspect;
 mod manifest;
 mod paths;
 mod unpack;
 
 pub use error::Rejection;
+pub use export::{AssetSource, ExportError, LessonSource, export};
 pub use inspect::inspect;
 pub use unpack::{EntryReader, Unpacker};
 

@@ -1014,6 +1014,7 @@ dependencies = [
  "lms-domain",
  "percent-encoding",
  "quick-xml 0.43.0",
+ "serde_json",
  "thiserror",
  "zip",
 ]
