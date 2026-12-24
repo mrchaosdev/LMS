@@ -143,7 +143,7 @@ pub async fn delete(pool: &PgPool, actor: Uuid, exam_id: Uuid) -> Result<(), Sto
     .fetch_one(&mut *tx)
     .await?;
     if used {
-        return Err(StoreError::Conflict);
+        return Err(StoreError::InUse);
     }
     sqlx::query("delete from exams where id = $1").bind(exam_id).execute(&mut *tx).await?;
     record(&mut tx, actor, "exam.deleted", exam_id, version.id).await?;

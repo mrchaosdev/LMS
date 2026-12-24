@@ -21,6 +21,7 @@ mod import;
 mod input;
 mod invitation;
 mod jobs;
+mod learner;
 mod learning;
 mod lesson;
 mod limit;
@@ -33,6 +34,7 @@ mod origin;
 mod package;
 mod paging;
 mod password;
+mod path;
 mod problem;
 mod question;
 mod registration;
@@ -40,15 +42,17 @@ mod release;
 mod review;
 mod scorm;
 mod seat;
+mod template;
 mod totp;
 mod upload;
+mod waitlist;
 
 use std::{path::PathBuf, sync::Arc};
 
 use axum::{Router, extract::{DefaultBodyLimit, FromRef, State}, http::StatusCode, middleware, routing::{delete, get, post, put}};
 use lms_store::PgPool;
 
-pub use background::spawn_background;
+pub use background::{enqueue_reminders, spawn_background};
 pub use content::content_router;
 pub use jobs::run_jobs;
 pub use problem::Problem;
@@ -184,6 +188,26 @@ pub fn router(state: AppState) -> Router {
         .route("/enrollments/{enrollment_id}/lessons/{lesson_id}/completion", post(learning::complete))
         .route("/courses", post(authoring::create_course))
         .route("/courses/{course_id}", get(authoring::workspace))
+        .route("/courses/{course_id}/requirements", put(path::save_requirements))
+        .route("/course-options", get(path::search_courses))
+        .route("/paths", get(path::list).post(path::create))
+        .route("/paths/{path_id}", get(path::get).put(path::save))
+        .route("/paths/{path_id}/retired", put(path::retire))
+        .route("/paths/{path_id}/learners", get(path::learners).post(path::assign))
+        .route("/paths/{path_id}/learners/{user_id}", delete(path::unassign))
+        .route("/me/paths", get(path::mine))
+        .route("/classes/{class_id}/waitlist", get(waitlist::list).post(waitlist::add))
+        .route("/waitlist/{waitlist_id}", delete(waitlist::remove))
+        .route("/classes/{class_id}/waitlist/enrollment", post(waitlist::enroll))
+        .route("/me/transcript", get(learner::transcript))
+        .route("/me/transcript.xlsx", get(learner::export_transcript))
+        .route("/admin/users/{user_id}/transcript", get(learner::user_transcript))
+        .route("/me/recertifications", get(learner::recertifications))
+        .route("/certificates/{public_code}/reissue", post(release::reissue))
+        .route("/enrollments/{enrollment_id}/survey", get(learner::survey_state).post(learner::answer_survey))
+        .route("/classes/{class_id}/survey", get(learner::survey_results))
+        .route("/me/preferences", get(learner::preferences).put(learner::save_preferences))
+        .route("/import-templates/{template}", get(template::get))
         .route("/courses/{course_id}/owner", put(authoring::set_owner))
         .route("/courses/{course_id}/draft", post(authoring::create_draft))
         .route("/course-reviews", get(authoring::reviews))

@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::{StoreError, account, audit, authoring, version};
 
 /// `CourseWorkspace` của khóa người gọi quản lý.
-async fn view(db: &mut PgConnection, actor: Uuid, course_id: Uuid) -> Result<Value, StoreError> {
+pub(crate) async fn view(db: &mut PgConnection, actor: Uuid, course_id: Uuid) -> Result<Value, StoreError> {
     sqlx::query_scalar(concat!(
         "select jsonb_build_object('id', c.id, 'code', c.code, 'title', c.title, 'slug', c.slug,
            'listed', c.listed_at is not null,
@@ -14,6 +14,10 @@ async fn view(db: &mut PgConnection, actor: Uuid, course_id: Uuid) -> Result<Val
                      from users u where u.id = c.owner_id),
            'openVersionId', (select v.id from course_versions v
                              where v.course_id = c.id and v.status in ('draft', 'in_review')),
+           'requirements', (select coalesce(jsonb_agg(jsonb_build_object('id', rc.id, 'code', rc.code, 'title', rc.title)
+                               order by rc.title, rc.id), '[]'::jsonb)
+                            from course_requirements rq join courses rc on rc.id = rq.requires_id
+                            where rq.course_id = c.id),
            'versions', (select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'number', v.number,
                   'status', v.status, 'changes', v.changes,
                   'lessons', (select count(*) from lessons l where l.version_id = v.id),

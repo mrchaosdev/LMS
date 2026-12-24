@@ -16,6 +16,10 @@ pub const SEAT_INVITATION: &str = "seat_invitation";
 pub const CLASS_NOTICE: &str = "class_notice";
 /// `payload`: `{version_id, user_id, published, comment}`.
 pub const VERSION_REVIEWED: &str = "version_reviewed";
+/// `payload`: `{certificate_id}`.
+pub const RECERTIFICATION_DUE: &str = "recertification_due";
+/// `payload`: `{enrollment_id}`.
+pub const SURVEY_REMINDER: &str = "survey_reminder";
 pub const MAX_TRIES: i32 = 8;
 
 #[derive(sqlx::FromRow)]

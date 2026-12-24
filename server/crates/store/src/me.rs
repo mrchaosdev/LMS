@@ -91,7 +91,16 @@ pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result
                                    then a.score end as score) shown
                                  where a.exam_id = x.id and a.enrollment_id = e.id and a.status <> 'in_progress'
                                  order by a.number desc limit 1)) order by x.title, x.id), '[]'::jsonb)
-                     from exams x where x.version_id = cl.version_id))
+                     from exams x where x.version_id = cl.version_id),
+           'requirements', (select coalesce(jsonb_agg(jsonb_build_object('title', rc.title, 'met',
+                                exists (select 1 from course_passes cp
+                                        where cp.course_id = rq.requires_id and cp.user_id = e.user_id))
+                              order by rc.title, rc.id), '[]'::jsonb)
+                            from course_versions rv
+                            join course_requirements rq on rq.course_id = rv.course_id
+                            join courses rc on rc.id = rq.requires_id
+                            where rv.id = cl.version_id),
+           'extraPercent', (select ac.extra_percent from accommodations ac where ac.enrollment_id = e.id))
          from enrollments e join classes cl on cl.id = e.class_id
          where e.id = $2 and e.user_id = $1 and e.withdrawn_at is null"
     ))

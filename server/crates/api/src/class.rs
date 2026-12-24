@@ -216,6 +216,19 @@ pub struct LearnerInput {
 #[serde(deny_unknown_fields)]
 pub struct EnrollInput {
     learners: Vec<LearnerInput>,
+    waiver: Option<String>,
+}
+
+/// Lý do cho vào học khi chưa đạt khóa tiên quyết.
+pub(crate) fn waiver(raw: Option<&str>) -> Result<Option<&str>, Problem> {
+    raw.map(|v| text(v, 10, 2000, "waiver", "Lý do từ 10 đến 2000 ký tự.")).transpose()
+}
+
+/// `EnrollResult`.
+pub(crate) fn enroll_result(result: enrollment::Enrolled) -> Value {
+    let blocked: Vec<Value> =
+        result.blocked.into_iter().map(|(email, missing)| json!({ "email": email, "missing": missing })).collect();
+    json!({ "added": result.added, "already": result.already, "blocked": blocked })
 }
 
 pub async fn enroll(
@@ -243,8 +256,9 @@ pub async fn enroll(
         });
     }
     let learners: Vec<_> = unique.into_values().collect();
-    let result = enrollment::enroll(&pool, user, class_id, &learners).await?;
-    Ok(Json(json!({ "added": result.added, "already": result.already })))
+    let waiver = waiver(input.waiver.as_deref())?;
+    let result = enrollment::enroll(&pool, user, class_id, &learners, waiver).await?;
+    Ok(Json(enroll_result(result)))
 }
 
 #[derive(Deserialize)]

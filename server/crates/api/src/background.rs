@@ -1,7 +1,7 @@
 //! Tác vụ nền chạy trong mọi bản ứng dụng; `skip locked` chia việc giữa các bản.
 use std::time::Duration;
 
-use lms_store::{PgPool, StoreError, grading, session};
+use lms_store::{PgPool, StoreError, grading, recertification, session, survey};
 use tokio::{task::JoinHandle, time::{Interval, MissedTickBehavior}};
 
 use crate::{AppState, jobs::run_jobs};
@@ -38,6 +38,11 @@ async fn work_queue(state: &AppState) {
     let mut round = 0u32;
     loop {
         tick.tick().await;
+        if round.is_multiple_of(PURGE_EVERY)
+            && let Err(e) = enqueue_reminders(&state.pool).await
+        {
+            tracing::error!(error = %e, "không xếp được thư nhắc");
+        }
         if let Err(e) = run_jobs(state).await {
             tracing::error!(error = %e, "không chạy được hàng việc");
         }
@@ -48,6 +53,11 @@ async fn work_queue(state: &AppState) {
         }
         round = round.wrapping_add(1);
     }
+}
+
+/// Xếp thư nhắc tái chứng nhận và khảo sát đến hạn. Trả số thư đã xếp.
+pub async fn enqueue_reminders(pool: &PgPool) -> Result<u64, StoreError> {
+    Ok(recertification::enqueue_due(pool).await? + survey::enqueue_reminders(pool).await?)
 }
 
 async fn submit_expired(pool: &PgPool) -> Result<(), StoreError> {

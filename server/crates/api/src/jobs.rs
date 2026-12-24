@@ -1,6 +1,8 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
-use lms_store::{StoreError, certificate, class_admin, invitation, jobs, password, registration, review};
+use lms_store::{
+    StoreError, certificate, class_admin, invitation, jobs, password, recertification, registration, review, survey,
+};
 use uuid::Uuid;
 
 use crate::{AppState, auth::token_hash, crypto, release::verify_url};
@@ -13,6 +15,8 @@ const KINDS: &[&str] = &[
     jobs::SEAT_INVITATION,
     jobs::CLASS_NOTICE,
     jobs::VERSION_REVIEWED,
+    jobs::RECERTIFICATION_DUE,
+    jobs::SURVEY_REMINDER,
 ];
 const BATCH: usize = 50;
 
@@ -41,6 +45,8 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::SEAT_INVITATION => invitation_mail(state, job).await,
         jobs::CLASS_NOTICE => class_mail(state, job).await,
         jobs::VERSION_REVIEWED => review_mail(state, job).await,
+        jobs::RECERTIFICATION_DUE => recertification_mail(state, job).await,
+        jobs::SURVEY_REMINDER => survey_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -181,6 +187,41 @@ async fn review_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         state.config.app_origin
     );
     deliver(state, format!("{}-review", job.id), notice.email, subject, body).await
+}
+
+async fn recertification_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let id: Uuid = job.payload["certificate_id"]
+        .as_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("payload thiếu certificate_id")?;
+    let Some(notice) = recertification::notice(&state.pool, id).await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    let body = format!(
+        "Chào {},\n\nChứng chỉ khóa \"{}\" của bạn hết hạn ngày {}. Hãy đăng ký học lại để không bị gián đoạn.\n\n{}",
+        one_line(&notice.full_name),
+        one_line(&notice.course_title),
+        notice.expires_on,
+        verify_url(&state.config.app_origin, &notice.public_code)
+    );
+    deliver(state, format!("{}-recertification", job.id), notice.email, "Chứng chỉ sắp hết hạn", body).await
+}
+
+async fn survey_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let enrollment: Uuid = job.payload["enrollment_id"]
+        .as_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("payload thiếu enrollment_id")?;
+    let Some(notice) = survey::notice(&state.pool, enrollment).await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    let body = format!(
+        "Chào {},\n\nBạn góp ý giúp chúng tôi về lớp \"{}\" nhé. Câu trả lời ẩn danh, mất khoảng hai phút.\n\n{}",
+        one_line(&notice.full_name),
+        one_line(&notice.class_title),
+        state.config.app_origin
+    );
+    deliver(state, format!("{}-survey", job.id), notice.email, "Mời bạn trả lời khảo sát", body).await
 }
 
 fn one_line(value: &str) -> String {

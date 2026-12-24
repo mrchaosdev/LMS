@@ -40,12 +40,14 @@ pub(crate) async fn view(db: &mut PgConnection, actor: Uuid, version: &authoring
     .await?;
     let (draft, waiting) = (version.is_draft(), version.status == "in_review");
     let reviews = version.admin || (version.reviewer && version.submitted_by != Some(actor));
+    detail["submittedByMe"] = (version.submitted_by == Some(actor)).into();
     detail["can"] = json!({
         "edit": version.manages && draft,
         "submit": version.manages && draft,
         "withdraw": version.manages && waiting,
         "review": waiting && reviews,
         "archive": version.manages && version.status == "published",
+        "export": version.manages,
     });
     Ok(detail)
 }

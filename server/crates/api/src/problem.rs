@@ -9,13 +9,13 @@ use serde_json::{Value, json};
 pub struct Problem {
     status: StatusCode,
     code: &'static str,
-    title: &'static str,
+    title: Cow<'static, str>,
     fields: Vec<(Cow<'static, str>, &'static str)>,
 }
 
 impl Problem {
     const fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
-        Self { status, code, title, fields: Vec::new() }
+        Self { status, code, title: Cow::Borrowed(title), fields: Vec::new() }
     }
     /// Gắn câu lỗi cho một trường của thân gửi lên.
     pub fn with_field(mut self, field: &'static str, message: &'static str) -> Self {
@@ -115,6 +115,12 @@ impl From<StoreError> for Problem {
             }
             StoreError::SeatInUse => Self::new(StatusCode::CONFLICT, "seat_in_use", "Người này đã bắt đầu học."),
             StoreError::ClassCancelled => Self::new(StatusCode::CONFLICT, "class_cancelled", "Lớp đã hủy."),
+            StoreError::InUse => Self::new(StatusCode::CONFLICT, "in_use", "Đang được điều kiện khác dùng nên không xóa được."),
+            StoreError::RequirementsMissing(titles) => {
+                let mut problem = Self::new(StatusCode::CONFLICT, "requirements_missing", "");
+                problem.title = format!("Chưa đạt khóa tiên quyết: {}.", titles.join(", ")).into();
+                problem
+            }
             StoreError::People(bad) => {
                 let mut problem = Self::invalid();
                 problem.fields = bad.into_iter().map(|(i, message)| (format!("people.{i}").into(), message)).collect();
@@ -130,7 +136,7 @@ impl From<StoreError> for Problem {
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
-        let mut body = json!({ "code": self.code, "status": self.status.as_u16(), "title": self.title });
+        let mut body = json!({ "code": self.code, "status": self.status.as_u16(), "title": self.title.as_ref() });
         if !self.fields.is_empty() {
             body["fields"] = self.fields.iter().map(|(k, v)| (k.to_string(), Value::from(*v))).collect::<serde_json::Map<_, _>>().into();
         }

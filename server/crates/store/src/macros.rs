@@ -194,3 +194,35 @@ macro_rules! bank_question {
         )
     };
 }
+
+/// Tên các khóa tiên quyết của khóa `$course` mà người `$user` chưa đạt. Đã đạt hay chưa chỉ hỏi `course_passes`.
+macro_rules! missing_requirements {
+    ($course:literal, $user:literal) => {
+        concat!(
+            "array(select rc.title from course_requirements rq join courses rc on rc.id = rq.requires_id
+                   where rq.course_id = ", $course, " and not exists (select 1 from course_passes cp
+                         where cp.course_id = rq.requires_id and cp.user_id = ", $user, ")
+                   order by rc.title, rc.id)"
+        )
+    };
+}
+
+/// Chứng chỉ có hạn đang là lần đạt tốt nhất của người đó ở khóa đó; khóa đã có bản hạn lâu hơn thì không còn.
+/// `renewing`: đã có ghi danh khác đang học ở khóa này.
+macro_rules! expiring {
+    () => {
+        "select p.user_id, p.course_id, p.certificate_id, t.public_code, p.expires_on,
+           exists (select 1 from enrollments ne
+                   join classes nc on nc.id = ne.class_id
+                   join course_versions nv on nv.id = nc.version_id
+                   where ne.user_id = p.user_id and nv.course_id = p.course_id and ne.id <> p.enrollment_id
+                     and ne.withdrawn_at is null and nc.cancelled_at is null
+                     and (ne.expires_at is null or ne.expires_at > now())
+                     and not exists (select 1 from decisions nd where nd.enrollment_id = ne.id)) as renewing
+         from course_passes p
+         join certificates t on t.id = p.certificate_id and t.status = 'valid'
+         where p.expires_on is not null and not exists (select 1 from course_passes q
+           where q.user_id = p.user_id and q.course_id = p.course_id and q.enrollment_id <> p.enrollment_id
+             and (coalesce(q.expires_on, 'infinity'::date), q.enrollment_id) > (p.expires_on, p.enrollment_id))"
+    };
+}

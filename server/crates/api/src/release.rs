@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
-    http::header,
+    http::{StatusCode, header},
     response::IntoResponse,
 };
 use lms_store::{PgPool, StoreError, certificate, release};
@@ -17,7 +17,7 @@ use crate::{
     AppState, Problem,
     auth::CurrentUser,
     ids::Ids,
-    input::reason,
+    input::{full_name, reason},
     limit::{self, ClientIp, Rule},
 };
 
@@ -114,4 +114,23 @@ pub async fn withdraw(
     let Json(input) = body.map_err(|_| Problem::invalid())?;
     let reason = reason(&input.reason)?;
     Ok(Json(certificate::withdraw(&pool, user, shaped(&code)?, reason).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ReissueInput {
+    full_name: String,
+    reason: String,
+}
+
+pub async fn reissue(
+    State(pool): State<PgPool>,
+    CurrentUser(user): CurrentUser,
+    Ids(code): Ids<String>,
+    body: Result<Json<ReissueInput>, JsonRejection>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let Json(input) = body.map_err(|_| Problem::invalid())?;
+    let (name, reason) = (full_name(&input.full_name)?, reason(&input.reason)?);
+    let view = certificate::reissue(&pool, user, shaped(&code)?, name, reason).await?;
+    Ok((StatusCode::CREATED, Json(view)))
 }

@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::{
     AppState, Problem,
     auth::CurrentUser,
+    class,
     ids::Ids,
     input::{choice, term, text},
     limit::{self, ClientIp, Rule},
@@ -160,6 +161,7 @@ pub async fn update(
 pub struct EnrollInput {
     version: i32,
     class_id: Uuid,
+    waiver: Option<String>,
 }
 
 pub async fn enroll(
@@ -169,5 +171,6 @@ pub async fn enroll(
     body: Result<Json<EnrollInput>, JsonRejection>,
 ) -> Result<Json<Value>, Problem> {
     let Json(input) = body.map_err(|_| Problem::invalid())?;
-    Ok(Json(registration::enroll(&pool, user, id, input.version, input.class_id).await?))
+    let waiver = class::waiver(input.waiver.as_deref())?;
+    Ok(Json(registration::enroll(&pool, user, id, input.version, input.class_id, waiver).await?))
 }

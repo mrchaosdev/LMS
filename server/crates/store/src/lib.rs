@@ -32,18 +32,26 @@ pub mod mfa;
 pub mod order;
 pub mod organization;
 pub mod password;
+pub mod path;
+pub mod path_learner;
+pub mod preferences;
 pub mod profile;
 pub mod question;
 pub mod rate;
+pub mod recertification;
 pub mod registration;
 pub mod release;
+pub mod requirement;
 pub mod review;
 pub mod scorm;
 pub mod seat;
 pub mod session;
 pub mod staff;
+pub mod survey;
+pub mod transcript;
 pub mod transfer;
 pub mod version;
+pub mod waitlist;
 pub mod workspace;
 
 pub use sqlx::PgPool;
@@ -103,6 +111,12 @@ pub enum StoreError {
     VersionIncomplete,
     #[error("câu hỏi đã dùng")]
     QuestionLocked,
+    /// Đang có thứ khác trỏ tới nên không xóa được.
+    #[error("đang được dùng")]
+    InUse,
+    /// Tên các khóa tiên quyết chưa đạt.
+    #[error("chưa đạt khóa tiên quyết")]
+    RequirementsMissing(Vec<String>),
     /// Một trường mà tên phụ thuộc vị trí, ví dụ `blocks.2.assetId`.
     #[error("dữ liệu không hợp lệ: {0}")]
     Field(String, &'static str),
@@ -124,6 +138,7 @@ impl From<sqlx::Error> for StoreError {
             Some("LM014") => Self::ClassCancelled,
             Some("LM002" | "LM015") => Self::VersionLocked,
             Some("LM016") => Self::QuestionLocked,
+            Some("LM019") => Self::Invalid { field: "courseIds", message: "Hai khóa không thể là điều kiện của nhau." },
             Some("LM017") => Self::Invalid { field: "blocks", message: "Tệp thuộc khóa khác." },
             // Chỉ cho thêm mới, số chỗ cố định, chưa có quyết định đạt,
             // tự công bố thực hành, còn điều kiện chưa đạt: đều xung đột với dữ liệu hiện có.

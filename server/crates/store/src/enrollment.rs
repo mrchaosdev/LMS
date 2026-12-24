@@ -100,7 +100,10 @@ pub async fn learners(
                join classes cl on cl.id = e.class_id
                join users u on u.id = e.user_id
                left join organizations o on o.id = e.organization_id
-               where e.id = f.id)"
+               where e.id = f.id) || (select jsonb_build_object('missingRequirements', ",
+            missing_requirements!("(select rv.course_id from course_versions rv where rv.id = cl.version_id)", "e.user_id"),
+            ", 'extraPercent', (select x.extra_percent from accommodations x where x.enrollment_id = e.id))
+               from enrollments e join classes cl on cl.id = e.class_id where e.id = f.id)"
         ),
         "$5",
         "$6"
@@ -124,27 +127,48 @@ pub struct NewLearner {
 pub struct Enrolled {
     pub added: usize,
     pub already: usize,
+    /// Thiếu khóa tiên quyết nên chưa ghi danh: (email, tên các khóa chưa đạt).
+    pub blocked: Vec<(String, Vec<String>)>,
 }
 
 /// Ghi danh theo email. Người đã có trong lớp được bỏ qua. Vượt sĩ số thì không ghi ai.
+/// Người thiếu khóa tiên quyết bị giữ lại, trừ khi có `waiver` là lý do cho vào học.
 pub async fn enroll(
     pool: &PgPool,
     actor: Uuid,
     class_id: Uuid,
     learners: &[NewLearner],
+    waiver: Option<&str>,
 ) -> Result<Enrolled, StoreError> {
     let mut tx = pool.begin().await?;
-    let result = enroll_in(&mut tx, actor, class_id, learners).await?;
+    let result = enroll_in(&mut tx, actor, class_id, learners, waiver).await?;
     tx.commit().await?;
     Ok(result)
 }
 
-/// Đường ghi danh duy nhất: kiểm quyền, khóa lớp, đếm sĩ số. Người gọi giữ transaction.
+/// Đã đang học ở lớp, và các khóa tiên quyết còn thiếu. Người chưa có tài khoản thì thiếu mọi khóa.
+async fn standing(db: &mut PgConnection, class_id: Uuid, email: &str) -> Result<(bool, Vec<String>), StoreError> {
+    Ok(sqlx::query_as(concat!(
+        "select exists (select 1 from enrollments e where e.class_id = cl.id and e.user_id = u.id
+                        and e.withdrawn_at is null), ",
+        missing_requirements!("v.course_id", "u.id"),
+        " from classes cl join course_versions v on v.id = cl.version_id
+          left join users u on lower(u.email) = lower($2)
+          where cl.id = $1"
+    ))
+    .bind(class_id)
+    .bind(email)
+    .fetch_one(db)
+    .await?)
+}
+
+/// Đường ghi danh của điều phối viên: kiểm quyền, khóa lớp, xét tiên quyết, đếm sĩ số. Người gọi giữ transaction.
 pub(crate) async fn enroll_in(
     db: &mut PgConnection,
     actor: Uuid,
     class_id: Uuid,
     learners: &[NewLearner],
+    waiver: Option<&str>,
 ) -> Result<Enrolled, StoreError> {
     staff::require(&mut *db, actor, class_id, Role::Coordinator).await?;
     // Khóa lớp để hai lần ghi danh không cùng vượt sĩ số.
@@ -160,23 +184,41 @@ pub(crate) async fn enroll_in(
     if cancelled {
         return Err(StoreError::ClassCancelled);
     }
-    let mut added = 0;
+    let (mut added, mut already, mut waived) = (0, 0, 0);
+    let mut blocked = Vec::new();
     for learner in learners {
+        let (enrolled, missing) = standing(&mut *db, class_id, &learner.email).await?;
+        if enrolled {
+            already += 1;
+            continue;
+        }
+        // Xét trước khi tạo tài khoản: người bị giữ lại không nhận thư nào.
+        if !missing.is_empty() && waiver.is_none() {
+            blocked.push((learner.email.clone(), missing));
+            continue;
+        }
         let user = account::ensure_user(&mut *db, &learner.email, &learner.full_name).await?;
         sqlx::query("insert into memberships (user_id, role) values ($1, 'learner') on conflict do nothing")
             .bind(user.id)
             .execute(&mut *db)
             .await?;
-        added += sqlx::query(
+        let reason = waiver.filter(|_| !missing.is_empty());
+        let inserted = sqlx::query(
             // Người đã rút được ghi danh lại.
-            "insert into enrollments (class_id, user_id) values ($1, $2) on conflict (class_id, user_id)
-             do update set withdrawn_at = null, withdraw_reason = null where enrollments.withdrawn_at is not null",
+            "insert into enrollments (class_id, user_id, requirement_waiver) values ($1, $2, $3)
+             on conflict (class_id, user_id) do update
+               set withdrawn_at = null, withdraw_reason = null, requirement_waiver = excluded.requirement_waiver
+               where enrollments.withdrawn_at is not null",
         )
         .bind(class_id)
         .bind(user.id)
+        .bind(reason)
         .execute(&mut *db)
         .await?
         .rows_affected() as usize;
+        added += inserted;
+        already += 1 - inserted;
+        waived += if reason.is_some() { inserted } else { 0 };
     }
     if added > 0 {
         // Lớp tự học chỉ nhận người mới trong thời gian ghi danh.
@@ -191,10 +233,14 @@ pub(crate) async fn enroll_in(
         if taken > i64::from(capacity) {
             return Err(StoreError::ClassFull);
         }
-        let detail = json!({ "added": added });
+        let mut detail = json!({ "added": added });
+        if waived > 0 {
+            detail["waived"] = waived.into();
+            detail["reason"] = waiver.into();
+        }
         audit::record(&mut *db, Some(actor), None, "class.enrolled", "class", &class_id.to_string(), detail).await?;
     }
-    Ok(Enrolled { added, already: learners.len() - added })
+    Ok(Enrolled { added, already, blocked })
 }
 
 /// Gia hạn cho một người ở lớp tự học. Trả hạn mới.

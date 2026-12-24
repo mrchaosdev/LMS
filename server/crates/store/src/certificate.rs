@@ -83,3 +83,55 @@ pub async fn notice(pool: &PgPool, enrollment_id: Uuid) -> Result<Option<Notice>
     .fetch_optional(pool)
     .await?)
 }
+
+/// Cấp lại bản sai tên: bản cũ thành `replaced`, ngày hết hạn và mốc nhắc đã gửi giữ nguyên.
+/// Điều phối viên của lớp và quản trị; không tự cấp cho mình.
+pub async fn reissue(pool: &PgPool, actor: Uuid, code: &str, full_name: &str, reason: &str) -> Result<Value, StoreError> {
+    let mut tx = pool.begin().await?;
+    let (id, valid, own): (Uuid, bool, bool) = sqlx::query_as(concat!(
+        "select t.id, t.status = 'valid', e.user_id = $1
+         from certificates t join enrollments e on e.id = t.enrollment_id
+         where t.public_code = $2 and ",
+        is_staff!("e.class_id", "and s.role = 'coordinator'"),
+        " for update of t"
+    ))
+    .bind(actor)
+    .bind(code)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
+    if own {
+        return Err(StoreError::Forbidden);
+    }
+    if !valid {
+        return Err(StoreError::Conflict);
+    }
+    // Một lệnh: khóa ngoại `replaced_by` chỉ kiểm khi cả hai dòng đã có.
+    let (new_id, new_code): (Uuid, String) = sqlx::query_as(
+        "with next as (select gen_random_uuid() as id),
+         old as (update certificates t set status = 'replaced', replaced_by = next.id, status_reason = $2
+                 from next where t.id = $1 returning next.id as new_id, t.enrollment_id, t.expires_on)
+         insert into certificates (id, public_code, enrollment_id, issued_by, expires_on, holder_name)
+         select old.new_id, replace(gen_random_uuid()::text, '-', ''), old.enrollment_id, $3, old.expires_on, $4 from old
+         returning id, public_code",
+    )
+    .bind(id)
+    .bind(reason)
+    .bind(actor)
+    .bind(full_name)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query(
+        "insert into recertification_notices (certificate_id, days_before, sent_at)
+         select $2, days_before, sent_at from recertification_notices where certificate_id = $1",
+    )
+    .bind(id)
+    .bind(new_id)
+    .execute(&mut *tx)
+    .await?;
+    let detail = json!({ "replacedBy": new_id, "reason": reason });
+    audit::record(&mut tx, Some(actor), None, "certificate.reissued", "certificate", &id.to_string(), detail).await?;
+    let view = public_view(&mut tx, &new_code).await?;
+    tx.commit().await?;
+    Ok(view)
+}

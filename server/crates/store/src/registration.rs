@@ -243,7 +243,15 @@ pub async fn update(
 }
 
 /// Ghi danh người đăng ký cá nhân qua đúng đường ghi danh của lớp: cùng quyền, cùng khóa sĩ số.
-pub async fn enroll(pool: &PgPool, actor: Uuid, id: Uuid, version: i32, class_id: Uuid) -> Result<Value, StoreError> {
+/// Thiếu khóa tiên quyết thì `RequirementsMissing`, trừ khi có `waiver`.
+pub async fn enroll(
+    pool: &PgPool,
+    actor: Uuid,
+    id: Uuid,
+    version: i32,
+    class_id: Uuid,
+    waiver: Option<&str>,
+) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
     require_desk(&mut tx, actor).await?;
     let held = lock(&mut tx, id, version).await?;
@@ -251,8 +259,20 @@ pub async fn enroll(pool: &PgPool, actor: Uuid, id: Uuid, version: i32, class_id
         return Err(StoreError::Conflict);
     }
     let learner = enrollment::NewLearner { email: held.email, full_name: held.full_name };
-    enrollment::enroll_in(&mut tx, actor, class_id, std::slice::from_ref(&learner)).await?;
+    let outcome = enrollment::enroll_in(&mut tx, actor, class_id, std::slice::from_ref(&learner), waiver).await?;
     // Kiểm sau quyền trên lớp, để người không phụ trách lớp không dò được lớp thuộc khóa nào.
+    let wrong_class = StoreError::Invalid { field: "classId", message: "Lớp không thuộc khóa đã đăng ký." };
+    if let Some((_, missing)) = outcome.blocked.into_iter().next() {
+        let same_course: bool = sqlx::query_scalar(
+            "select exists (select 1 from classes cl join course_versions v on v.id = cl.version_id
+                            where cl.id = $1 and v.course_id = $2)",
+        )
+        .bind(class_id)
+        .bind(held.course_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        return Err(if same_course { StoreError::RequirementsMissing(missing) } else { wrong_class });
+    }
     let enrollment_id: Uuid = sqlx::query_scalar(
         "select e.id from enrollments e
          join users u on u.id = e.user_id
@@ -265,7 +285,7 @@ pub async fn enroll(pool: &PgPool, actor: Uuid, id: Uuid, version: i32, class_id
     .bind(held.course_id)
     .fetch_optional(&mut *tx)
     .await?
-    .ok_or(StoreError::Invalid { field: "classId", message: "Lớp không thuộc khóa đã đăng ký." })?;
+    .ok_or(wrong_class)?;
     sqlx::query(
         "update registrations set status = 'enrolled', enrollment_id = $2, class_id = $3, handled_by = $4,
                 row_version = row_version + 1, updated_at = now()
