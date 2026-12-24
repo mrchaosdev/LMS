@@ -478,8 +478,8 @@ paths:
   /classes:
     get:
       operationId: listClasses
-      summary: Lớp người gọi được phân làm giảng viên hoặc điều phối viên. Quản trị thấy mọi lớp
-      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [upcoming, running, ended] } }, { name: kind, in: query, schema: { enum: [scheduled, self_paced] } }]
+      summary: Lớp người gọi được phân làm giảng viên hoặc điều phối viên. Quản trị và tài chính thấy mọi lớp, tài chính chỉ đọc danh sách
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: status, in: query, schema: { enum: [upcoming, running, ended] } }, { name: kind, in: query, schema: { enum: [scheduled, self_paced] } }, { name: versionId, in: query, schema: { type: string, format: uuid }, description: Lớp dùng đúng phiên bản này }, { name: courseId, in: query, schema: { type: string, format: uuid } }]
       responses:
         "200":
           description: Một trang, lớp gần nhất trước
@@ -1286,7 +1286,7 @@ paths:
     get:
       operationId: exportLearners
       summary: Bảng bằng chứng của lớp ra Excel. Người thuộc lớp và quản trị
-      parameters: [{ $ref: "#/components/parameters/classId" }, { name: state, in: query, schema: { enum: [ready, held, released, withdrawn] } }]
+      parameters: [{ $ref: "#/components/parameters/classId" }, { name: state, in: query, schema: { enum: [ready, held, released, withdrawn] } }, { $ref: "#/components/parameters/q" }]
       responses:
         "200": { description: File Excel, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
         "401": { $ref: "#/components/responses/Problem" }
@@ -1435,6 +1435,504 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /courses:
+    post:
+      operationId: createCourse
+      summary: "Tạo khóa kèm bản nháp số 1. Chủ khóa học hoặc quản trị"
+      description: |
+        Người tạo là chủ khóa. Quản trị được chỉ định chủ khóa khác bằng ownerEmail, người đó phải có vai trò `course_owner`. Mã trùng trả 422 ở trường `code`.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [code, title], properties: { code: { type: string, minLength: 2, maxLength: 40, pattern: "^[A-Z0-9][A-Z0-9-]*$" }, title: { type: string, minLength: 3, maxLength: 200 }, ownerEmail: { type: string, maxLength: 254 } } } } } }
+      responses:
+        "201": { description: "Đã tạo", content: { application/json: { schema: { $ref: "#/components/schemas/CourseWorkspace" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /courses/{courseId}:
+    get:
+      operationId: getCourseWorkspace
+      summary: "Khóa, các phiên bản và số lớp đang dùng từng bản"
+      description: |
+        Quản trị thấy mọi khóa, chủ khóa chỉ khóa của mình. Người duyệt không phải chủ khóa thì dùng `getVersion`.
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      responses:
+        "200": { description: "Khóa", content: { application/json: { schema: { $ref: "#/components/schemas/CourseWorkspace" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /courses/{courseId}/owner:
+    put:
+      operationId: setCourseOwner
+      summary: "Đổi chủ khóa. Chỉ quản trị, ghi nhật ký"
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [email, reason], properties: { email: { type: string, maxLength: 254 }, reason: { type: string, minLength: 10, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: "Khóa", content: { application/json: { schema: { $ref: "#/components/schemas/CourseWorkspace" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /courses/{courseId}/draft:
+    post:
+      operationId: createDraft
+      summary: "Mở bản nháp mới, chép từ bản xuất bản mới nhất"
+      description: |
+        Chép bài học, bài thi, điều kiện, giữ `lineageId`. Lớp đang học không đổi. Đã có bản nháp hoặc bản chờ duyệt thì trả 409 `conflict`.
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      responses:
+        "201": { description: "Bản nháp", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-reviews:
+    get:
+      operationId: listReviews
+      summary: "Bản đang chờ duyệt mà người gọi duyệt được"
+      description: |
+        Quản trị thấy mọi bản. Chủ khóa học thấy bản của khóa khác. Chờ lâu nhất đứng đầu.
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }]
+      responses:
+        "200": { description: "Một trang", content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/ReviewItem" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}:
+    get:
+      operationId: getVersion
+      summary: "Mục lục, bài thi, điều kiện và trạng thái của một bản"
+      description: |
+        Chủ khóa và quản trị xem mọi bản. Người duyệt xem khi bản đang chờ duyệt.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Phiên bản", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteDraft
+      summary: "Bỏ bản nháp chưa gửi duyệt"
+      description: |
+        Bản đầu tiên của khóa chưa xuất bản lần nào thì xóa luôn khóa. Bản khác nháp trả 409.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "204": { description: "Đã xóa" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/outline:
+    put:
+      operationId: saveOutline
+      summary: "Sắp lại chương và bài, đổi tên chương"
+      description: |
+        Danh sách phải chứa đúng mọi bài của bản, mỗi bài một lần; thiếu, thừa hoặc `rowVersion` cũ trả 409. Bản không còn là nháp trả 409 `version_locked`.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [rowVersion, chapters], properties: { rowVersion: { type: integer }, chapters: { type: array, maxItems: 100, items: { type: object, additionalProperties: false, required: [title, lessonIds], properties: { title: { type: string, minLength: 1, maxLength: 200 }, lessonIds: { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } } } } } } } } } }
+      responses:
+        "200": { description: "Bản sau khi lưu", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/lessons:
+    post:
+      operationId: addLesson
+      summary: "Thêm bài ở cuối một chương"
+      description: |
+        Có `scormPackageId` thì là bài SCORM, không có thì là bài tự soạn trống. Tối đa 300 bài.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [chapter, title], properties: { chapter: { type: string, minLength: 1, maxLength: 200 }, title: { type: string, minLength: 1, maxLength: 200 }, scormPackageId: { type: string, format: uuid } } } } } }
+      responses:
+        "201": { description: "Bài mới", content: { application/json: { schema: { $ref: "#/components/schemas/LessonDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /lessons/{lessonId}:
+    get:
+      operationId: getLessonDraft
+      summary: "Nội dung bài để soạn hoặc duyệt, gồm đáp án"
+      description: |
+        Cùng quyền với `getVersion`.
+      parameters: [{ $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "200": { description: "Bài", content: { application/json: { schema: { $ref: "#/components/schemas/LessonDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveLesson
+      summary: "Lưu bài"
+      description: |
+        `rowVersion` cũ trả 409 `conflict`; trình duyệt giữ chữ đang gõ và cho chọn. Khối sai trả 422 với khóa `blocks.<vị trí từ 0>` hoặc `blocks.<vị trí>.<trường>`. Bản không còn là nháp trả 409 `version_locked`.
+        Khối còn trống vẫn lưu được; chỗ thiếu do `checkVersion` nêu.
+      parameters: [{ $ref: "#/components/parameters/lessonId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LessonInput" } } } }
+      responses:
+        "200": { description: "Bài sau khi lưu", content: { application/json: { schema: { $ref: "#/components/schemas/LessonDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteLesson
+      summary: "Bỏ bài khỏi bản nháp"
+      parameters: [{ $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "204": { description: "Đã bỏ" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /lessons/{lessonId}/copy:
+    post:
+      operationId: copyLesson
+      summary: "Chép bài thành bài mới ngay sau nó"
+      parameters: [{ $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "201": { description: "Bài mới", content: { application/json: { schema: { $ref: "#/components/schemas/LessonDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /lessons/{lessonId}/scorm.zip:
+    get:
+      operationId: exportLesson
+      summary: "Xuất một bài tự soạn thành gói SCORM 1.2, một SCO, nhập lại được"
+      description: |
+        Quyền như `getVersion`, chỉ chủ khóa và quản trị. Bài SCORM trả 409.
+      parameters: [{ $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "200": { description: "Gói", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/scorm.zip:
+    get:
+      operationId: exportVersion
+      summary: "Xuất mọi bài tự soạn của bản, mỗi bài một SCO"
+      description: |
+        Không gồm bài SCORM nhập từ ngoài và bài thi tính điểm. Không có bài tự soạn nào trả 409.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Gói", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/check:
+    get:
+      operationId: checkVersion
+      summary: "Những chỗ còn thiếu trước khi gửi duyệt"
+      description: |
+        Danh sách rỗng là gửi được.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Chỗ thiếu", content: { application/json: { schema: { type: object, required: [problems], properties: { problems: { type: array, items: { $ref: "#/components/schemas/VersionProblem" } } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/changes:
+    get:
+      operationId: compareVersion
+      summary: "Khác gì so với bản đang xuất bản mà nó chép từ"
+      description: |
+        So theo `lineageId`. Bản đầu tiên thì `basedOn` là null và mọi thứ là `added`.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Khác biệt", content: { application/json: { schema: { $ref: "#/components/schemas/VersionChanges" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/submission:
+    post:
+      operationId: submitVersion
+      summary: "Gửi duyệt"
+      description: |
+        Còn chỗ thiếu trả 422 `version_incomplete`. Sau khi gửi thì khóa sửa.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [changes], properties: { changes: { type: string, minLength: 1, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: "Bản chờ duyệt", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: withdrawSubmission
+      summary: "Rút lại để sửa tiếp"
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Bản nháp", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/review:
+    post:
+      operationId: reviewVersion
+      summary: "Xuất bản hoặc trả lại"
+      description: |
+        Người gửi không tự duyệt bài mình (403), trừ quản trị; khi đó nhật ký ghi `selfApproved`. Trả lại phải có `comment`. Còn góp ý chưa xử lý mà xuất bản trả 409.
+        Xuất bản xong lớp cũ vẫn học bản cũ. Người gửi nhận thư kết quả.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [decision], properties: { decision: { enum: [publish, return] }, comment: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        "200": { description: "Phiên bản", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/archive:
+    post:
+      operationId: archiveVersion
+      summary: "Ngừng cho mở lớp mới bằng bản này"
+      description: |
+        Lớp đang học không đổi. Bản xuất bản cuối cùng của khóa đang ở danh mục trả 409.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      responses:
+        "200": { description: "Phiên bản", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/comments:
+    get:
+      operationId: listReviewComments
+      summary: "Góp ý của bản, cũ trước"
+      parameters: [{ $ref: "#/components/parameters/versionId" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { name: open, in: query, schema: { type: boolean }, description: Chỉ góp ý chưa xử lý }]
+      responses:
+        "200": { description: "Một trang", content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/ReviewComment" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addReviewComment
+      summary: "Góp ý cho cả bản hoặc một bài"
+      description: |
+        Ai xem được bản thì góp ý được.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 2000 }, lessonId: { type: string, format: uuid } } } } } }
+      responses:
+        "201": { description: "Góp ý", content: { application/json: { schema: { $ref: "#/components/schemas/ReviewComment" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /review-comments/{commentId}/resolution:
+    put:
+      operationId: resolveReviewComment
+      summary: "Đánh dấu đã xử lý hoặc mở lại"
+      parameters: [{ name: commentId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [resolved], properties: { resolved: { type: boolean } } } } } }
+      responses:
+        "200": { description: "Góp ý", content: { application/json: { schema: { $ref: "#/components/schemas/ReviewComment" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/criteria:
+    put:
+      operationId: saveCriteria
+      summary: "Điều kiện để được công bố đạt"
+      description: |
+        Thay cả danh sách theo thứ tự gửi. Điều kiện giữ `id` thì giữ `lineageId`. Loại `exam` phải trỏ tới bài thi của chính bản này. Mỗi loại `lessons`, `attendance` tối đa một.
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [rowVersion, items], properties: { rowVersion: { type: integer }, items: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/CriterionInput" } } } } } } }
+      responses:
+        "200": { description: "Bản sau khi lưu", content: { application/json: { schema: { $ref: "#/components/schemas/VersionDetail" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /course-versions/{versionId}/exams:
+    post:
+      operationId: addExam
+      summary: "Thêm bài thi"
+      parameters: [{ $ref: "#/components/parameters/versionId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExamInput" } } } }
+      responses:
+        "201": { description: "Bài thi", content: { application/json: { schema: { $ref: "#/components/schemas/ExamDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /exams/{examId}:
+    get:
+      operationId: getExamDraft
+      summary: "Bài thi và các câu, gồm đáp án"
+      description: |
+        Quyền như `getVersion`.
+      parameters: [{ $ref: "#/components/parameters/examId" }]
+      responses:
+        "200": { description: "Bài thi", content: { application/json: { schema: { $ref: "#/components/schemas/ExamDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveExam
+      summary: "Sửa bài thi và danh sách câu"
+      description: |
+        Câu phải thuộc cùng khóa và chưa ngừng dùng. `rowVersion` cũ trả 409.
+      parameters: [{ $ref: "#/components/parameters/examId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExamInput" } } } }
+      responses:
+        "200": { description: "Bài thi", content: { application/json: { schema: { $ref: "#/components/schemas/ExamDraft" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteExam
+      summary: "Bỏ bài thi"
+      description: |
+        Đang có điều kiện trỏ tới thì trả 409.
+      parameters: [{ $ref: "#/components/parameters/examId" }]
+      responses:
+        "204": { description: "Đã bỏ" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /courses/{courseId}/questions:
+    get:
+      operationId: listQuestions
+      summary: "Ngân hàng câu hỏi của khóa"
+      parameters: [{ $ref: "#/components/parameters/courseId" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: kind, in: query, schema: { enum: [single, multiple, written] } }, { name: topic, in: query, schema: { type: string, maxLength: 100 } }, { name: difficulty, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }, { name: state, in: query, schema: { enum: [active, retired], default: active } }]
+      responses:
+        "200": { description: "Một trang, kèm danh sách chủ đề", content: { application/json: { schema: { allOf: [{ type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/BankQuestion" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } }, { type: object, required: [topics], properties: { topics: { type: array, items: { type: string } } } }] } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createQuestion
+      summary: "Thêm câu hỏi"
+      parameters: [{ $ref: "#/components/parameters/courseId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/QuestionInput" } } } }
+      responses:
+        "201": { description: "Câu hỏi", content: { application/json: { schema: { $ref: "#/components/schemas/BankQuestion" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /questions/{questionId}:
+    put:
+      operationId: saveQuestion
+      summary: "Sửa câu hỏi"
+      description: |
+        Câu đã dùng trong đề chờ duyệt, đã xuất bản hoặc đã có người làm trả 409 `question_locked`; trình duyệt mời chép thành câu mới.
+      parameters: [{ name: questionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/QuestionInput" }, { type: object, required: [rowVersion], properties: { rowVersion: { type: integer } } }] } } } }
+      responses:
+        "200": { description: "Câu hỏi", content: { application/json: { schema: { $ref: "#/components/schemas/BankQuestion" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /questions/{questionId}/retired:
+    put:
+      operationId: retireQuestion
+      summary: "Ngừng dùng hoặc dùng lại. Đề đã xuất bản không đổi"
+      parameters: [{ name: questionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [retired], properties: { retired: { type: boolean } } } } } }
+      responses:
+        "200": { description: "Câu hỏi", content: { application/json: { schema: { $ref: "#/components/schemas/BankQuestion" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /courses/{courseId}/assets:
+    get:
+      operationId: listAssets
+      summary: "Kho tệp của khóa"
+      parameters: [{ $ref: "#/components/parameters/courseId" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { $ref: "#/components/parameters/q" }, { name: kind, in: query, schema: { $ref: "#/components/schemas/AssetKind" } }]
+      responses:
+        "200": { description: "Một trang, mới nhất trước", content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/Asset" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: uploadAsset
+      summary: "Tải tệp lên, thân yêu cầu là chính tệp"
+      description: |
+        Loại xác định bằng chữ ký tệp, không tin tên hay `Content-Type`; tệp không khớp `kind` trả 422 `file_rejected`.
+        image: PNG, JPEG, WebP, GIF, tối đa 10 MB. video: MP4 hoặc WebM, tối đa 1 GB, ghi thẳng ra đĩa. document: PDF, DOCX, XLSX, PPTX, tối đa 50 MB. captions: WebVTT, tối đa 1 MB. Không nhận SVG, HTML.
+        Cùng nội dung đã có trong khóa thì trả 200 và tệp cũ.
+      parameters: [{ $ref: "#/components/parameters/courseId" }, { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/AssetKind" } }, { name: name, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        "201": { description: "Tệp", content: { application/json: { schema: { $ref: "#/components/schemas/Asset" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /assets/{assetId}:
+    delete:
+      operationId: removeAsset
+      summary: "Ẩn khỏi kho"
+      description: |
+        Bài đang dùng vẫn mở được. Trả về số bài đang dùng.
+      parameters: [{ name: assetId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: "Đã ẩn", content: { application/json: { schema: { type: object, required: [usedIn], properties: { usedIn: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/lessons/{lessonId}:
+    get:
+      operationId: getMyLesson
+      summary: "Bài tự soạn để học. Không có đáp án của câu chưa trả lời"
+      description: |
+        Chỉ người học của ghi danh, lớp chưa hủy, còn hạn. Bài SCORM trả 409, dùng đường `/scorm`. Mở lần đầu ghi nhận bắt đầu học.
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }, { $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "200": { description: "Bài", content: { application/json: { schema: { $ref: "#/components/schemas/LearnerLesson" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/lessons/{lessonId}/position:
+    put:
+      operationId: savePosition
+      summary: "Ghi chỗ đang đọc để mở lại"
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }, { $ref: "#/components/parameters/lessonId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [blockId], properties: { blockId: { type: string, maxLength: 40 } } } } } }
+      responses:
+        "204": { description: "Đã ghi" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/lessons/{lessonId}/answers:
+    post:
+      operationId: answerBlock
+      summary: "Trả lời một câu trong bài. Máy chủ chấm, trả giải thích"
+      description: |
+        Làm lại được tới khi đúng, `tries` tăng dần. Đã đúng rồi thì gửi lại trả kết quả cũ. Khối hoặc lựa chọn không có trả 422.
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }, { $ref: "#/components/parameters/lessonId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [blockId, choice], properties: { blockId: { type: string, maxLength: 40 }, choice: { type: array, minItems: 1, maxItems: 10, items: { type: string, maxLength: 40 } } } } } } }
+      responses:
+        "200": { description: "Kết quả", content: { application/json: { schema: { $ref: "#/components/schemas/BlockResult" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/lessons/{lessonId}/completion:
+    post:
+      operationId: completeLesson
+      summary: "Hoàn thành bài"
+      description: |
+        Máy chủ kiểm: mọi câu và tình huống đã trả lời, câu `mustPass` đã đúng; thiếu trả 422 với khóa `blocks.<mã khối>`. Gửi lại trả kết quả cũ. Xong bài thì tính lại điều kiện bài học.
+      parameters: [{ $ref: "#/components/parameters/enrollmentId" }, { $ref: "#/components/parameters/lessonId" }]
+      responses:
+        "200": { description: "Đã xong", content: { application/json: { schema: { type: object, required: [completedAt], properties: { completedAt: { type: string, format: date-time } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: __Host-lms }
@@ -1455,6 +1953,9 @@ components:
     seatId: { name: seatId, in: path, required: true, schema: { type: string, format: uuid } }
     organizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
     sessionId: { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    versionId: { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    lessonId: { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+    examId: { name: examId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Problem:
       description: Lỗi
@@ -1466,7 +1967,7 @@ components:
       properties:
         code:
           type: string
-          enum: [unauthenticated, forbidden, not_found, invalid, attempt_closed, deadline_passed, no_attempts_left, package_rejected, bad_credentials, mfa_required, rate_limited, class_full, already_released, enrollment_expired, not_enough_seats, order_closed, seat_in_use, file_rejected, class_cancelled, conflict, unavailable, internal]
+          enum: [unauthenticated, forbidden, not_found, invalid, attempt_closed, deadline_passed, no_attempts_left, package_rejected, bad_credentials, mfa_required, rate_limited, class_full, already_released, enrollment_expired, not_enough_seats, order_closed, seat_in_use, file_rejected, class_cancelled, version_locked, version_incomplete, question_locked, conflict, unavailable, internal]
         status: { type: integer }
         title: { type: string, description: Câu tiếng Việt an toàn để hiển thị }
         fields: { type: object, additionalProperties: { type: string } }
@@ -1639,11 +2140,13 @@ components:
       properties: { reserved: { type: integer }, enrolled: { type: integer }, ready: { type: integer }, held: { type: integer }, released: { type: integer } }
     ClassSummary:
       type: object
-      required: [id, code, title, kind, accessDays, courseTitle, startsOn, endsOn, capacity, myRoles, counts, cancelled]
+      required: [id, code, title, kind, accessDays, courseTitle, startsOn, endsOn, capacity, myRoles, counts, cancelled, versionId, courseId]
       properties:
         kind: { enum: [scheduled, self_paced], description: Với self_paced thì startsOn và endsOn là thời gian nhận ghi danh }
         accessDays: { type: [integer, "null"] }
         cancelled: { type: boolean }
+        versionId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
         id: { type: string, format: uuid }
         code: { type: string }
         title: { type: string }
@@ -2043,7 +2546,7 @@ components:
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         instructorEmails: { type: array, maxItems: 10, items: { type: string, maxLength: 254 } }
-        coordinatorEmails: { type: array, minItems: 1, maxItems: 10, items: { type: string, maxLength: 254 } }
+        coordinatorEmails: { type: array, maxItems: 10, items: { type: string, maxLength: 254 }, description: Chỉ quản trị được để trống }
     OrganizationInput:
       type: object
       additionalProperties: false
@@ -2081,3 +2584,344 @@ components:
         unitPriceVnd: { type: integer, minimum: 0 }
         expiresOn: { type: string, format: date }
         registrationId: { type: [string, "null"], format: uuid }
+    AssetKind: { enum: [image, video, document, captions] }
+    Asset:
+      type: object
+      required: [id, kind, fileName, mime, bytes, url, usedIn, createdAt, uploadedBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/AssetKind" }
+        fileName: { type: string }
+        mime: { type: string }
+        bytes: { type: integer }
+        url: { type: string, description: "Liên kết ký ở tên miền nội dung, sống 4 giờ. document luôn tải về, không mở trong trang. Có CORS cho đúng origin ứng dụng để phụ đề chạy được" }
+        usedIn: { type: integer, description: Số bài đang dùng }
+        createdAt: { type: string, format: date-time }
+        uploadedBy: { type: string }
+    CourseWorkspace:
+      type: object
+      required: [id, code, title, slug, listed, owner, versions, openVersionId]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        title: { type: string }
+        slug: { type: [string, "null"] }
+        listed: { type: boolean }
+        owner: { oneOf: [{ type: object, required: [fullName, email], properties: { fullName: { type: string }, email: { type: string } } }, { type: "null" }] }
+        openVersionId: { type: [string, "null"], format: uuid, description: Bản nháp hoặc bản chờ duyệt }
+        versions: { type: array, description: Mới trước, items: { $ref: "#/components/schemas/VersionSummary" } }
+    VersionStatus: { enum: [draft, in_review, published, archived] }
+    VersionSummary:
+      type: object
+      required: [id, number, status, changes, lessons, runningClasses, createdAt, publishedAt, publishedBy]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        status: { $ref: "#/components/schemas/VersionStatus" }
+        changes: { type: string }
+        lessons: { type: integer }
+        runningClasses: { type: integer }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: [string, "null"], format: date-time }
+        publishedBy: { type: [string, "null"] }
+    VersionDetail:
+      type: object
+      required: [id, number, status, rowVersion, changes, course, chapters, exams, criteria, openComments, submittedBy, submittedAt, basedOn, can]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        status: { $ref: "#/components/schemas/VersionStatus" }
+        rowVersion: { type: integer, description: Của mục lục và điều kiện. Từng bài và bài thi có số riêng }
+        changes: { type: string }
+        course: { type: object, required: [id, code, title], properties: { id: { type: string, format: uuid }, code: { type: string }, title: { type: string } } }
+        chapters:
+          type: array
+          items:
+            type: object
+            required: [title, lessons]
+            properties:
+              title: { type: string }
+              lessons:
+                type: array
+                items:
+                  type: object
+                  required: [id, title, scorm, required, minutes, blocks]
+                  properties:
+                    id: { type: string, format: uuid }
+                    title: { type: string }
+                    scorm: { type: boolean }
+                    required: { type: boolean }
+                    minutes: { type: [integer, "null"] }
+                    blocks: { type: integer, description: Số khối; bài SCORM là 0 }
+        exams: { type: array, items: { type: object, required: [id, title, questions, points, durationMinutes, passPercent, maxAttempts], properties: { id: { type: string, format: uuid }, title: { type: string }, questions: { type: integer }, points: { type: integer }, durationMinutes: { type: integer }, passPercent: { type: integer }, maxAttempts: { type: integer } } } }
+        criteria: { type: array, items: { $ref: "#/components/schemas/CriterionDraft" } }
+        openComments: { type: integer }
+        submittedBy: { type: [string, "null"] }
+        submittedAt: { type: [string, "null"], format: date-time }
+        basedOn: { type: [integer, "null"], description: Số của bản được chép }
+        can: { type: object, required: [edit, submit, withdraw, review, archive], description: Việc người gọi làm được lúc này, properties: { edit: { type: boolean }, submit: { type: boolean }, withdraw: { type: boolean }, review: { type: boolean }, archive: { type: boolean } } }
+    ReviewItem:
+      type: object
+      required: [versionId, number, courseCode, courseTitle, changes, submittedBy, submittedAt, openComments]
+      properties:
+        versionId: { type: string, format: uuid }
+        number: { type: integer }
+        courseCode: { type: string }
+        courseTitle: { type: string }
+        changes: { type: string }
+        submittedBy: { type: string }
+        submittedAt: { type: string, format: date-time }
+        openComments: { type: integer }
+    ReviewComment:
+      type: object
+      required: [id, body, author, createdAt, lessonId, lessonTitle, resolvedAt, resolvedBy]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string, description: Chữ thuần }
+        author: { type: string }
+        createdAt: { type: string, format: date-time }
+        lessonId: { type: [string, "null"], format: uuid }
+        lessonTitle: { type: [string, "null"] }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        resolvedBy: { type: [string, "null"] }
+    VersionProblem:
+      type: object
+      required: [code, lessonId, blockId, examId]
+      properties:
+        code: { enum: [no_lessons, lesson_empty, block_empty, image_no_alt, video_no_captions, quiz_no_correct, quiz_few_options, scenario_no_best, asset_missing, no_criteria, exam_no_questions, exam_not_used, exam_retired_question, criterion_exam_missing, hours_missing] }
+        lessonId: { type: [string, "null"], format: uuid }
+        blockId: { type: [string, "null"] }
+        examId: { type: [string, "null"], format: uuid }
+    VersionChanges:
+      type: object
+      required: [basedOn, lessons, exams, criteria]
+      properties:
+        basedOn: { type: [integer, "null"] }
+        lessons: { type: array, items: { $ref: "#/components/schemas/Change" } }
+        exams: { type: array, items: { $ref: "#/components/schemas/Change" } }
+        criteria: { type: array, items: { $ref: "#/components/schemas/Change" } }
+    Change:
+      type: object
+      required: [change, title, before, id, fields]
+      properties:
+        change: { enum: [added, removed, changed, moved] }
+        title: { type: string }
+        before: { type: [string, "null"], description: Tên cũ nếu đã đổi }
+        id: { type: [string, "null"], format: uuid, description: "Mã ở bản mới, null khi đã bỏ" }
+        fields: { type: array, description: Phần đã đổi, items: { enum: [title, chapter, content, required, minutes, questions, duration, passPercent, maxAttempts, label, kind, config] } }
+    CriterionDraft:
+      allOf:
+        - { $ref: "#/components/schemas/Criterion" }
+        - { type: object, required: [minPercent, examId], properties: { minPercent: { type: [integer, "null"] }, examId: { type: [string, "null"], format: uuid } } }
+    CriterionInput:
+      type: object
+      additionalProperties: false
+      required: [label, kind, required]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        kind: { enum: [lessons, attendance, practical, exam, manual] }
+        required: { type: boolean }
+        minPercent: { type: integer, minimum: 1, maximum: 100, description: Chỉ cho attendance }
+        examId: { type: string, format: uuid, description: Bắt buộc với exam }
+    LessonInput:
+      type: object
+      additionalProperties: false
+      required: [rowVersion, title, required, minutes]
+      properties:
+        rowVersion: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        required: { type: boolean }
+        minutes: { type: [integer, "null"], minimum: 1, maximum: 600 }
+        blocks: { type: array, maxItems: 100, description: "Bắt buộc với bài tự soạn, cấm với bài SCORM. Cả bài tối đa 1 MB", items: { $ref: "#/components/schemas/Block" } }
+        scormPackageId: { type: string, format: uuid, description: Đổi gói của bài SCORM }
+    LessonDraft:
+      type: object
+      required: [id, versionId, rowVersion, chapter, title, required, minutes, blocks, scorm, assets]
+      properties:
+        id: { type: string, format: uuid }
+        versionId: { type: string, format: uuid }
+        rowVersion: { type: integer }
+        chapter: { type: string }
+        title: { type: string }
+        required: { type: boolean }
+        minutes: { type: [integer, "null"] }
+        blocks: { oneOf: [{ type: array, items: { $ref: "#/components/schemas/Block" } }, { type: "null" }] }
+        scorm: { oneOf: [{ type: object, required: [packageId, title, previewUrl], properties: { packageId: { type: string, format: uuid }, title: { type: string }, previewUrl: { type: string } } }, { type: "null" }] }
+        assets: { type: array, description: Tệp mà các khối trỏ tới, items: { $ref: "#/components/schemas/Asset" } }
+    RichDoc:
+      type: object
+      description: |
+        Cây chữ kiểu ProseMirror, chỉ gồm các nút và dấu dưới đây; máy chủ từ chối thứ khác, sâu quá 12 cấp hoặc quá 200 KB.
+        Nút: doc, paragraph, heading (attrs.level 2 hoặc 3), bulletList, orderedList, listItem, blockquote, hardBreak, table, tableRow, tableHeader, tableCell, text.
+        Dấu: bold, italic, underline, link (attrs.href chỉ https hoặc mailto). Không nhận HTML, style, class.
+      required: [type]
+      properties: { type: { const: doc }, content: { type: array, items: { type: object } } }
+    Block:
+      description: Một trong sáu loại. `id` do trình duyệt sinh, duy nhất trong bài
+      oneOf:
+        - { $ref: "#/components/schemas/TextBlock" }
+        - { $ref: "#/components/schemas/ImageBlock" }
+        - { $ref: "#/components/schemas/VideoBlock" }
+        - { $ref: "#/components/schemas/FileBlock" }
+        - { $ref: "#/components/schemas/QuizBlock" }
+        - { $ref: "#/components/schemas/ScenarioBlock" }
+    TextBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: text }
+        data:
+          type: object
+          additionalProperties: false
+          required: [doc]
+          properties:
+            doc: { $ref: "#/components/schemas/RichDoc" }
+    ImageBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: image }
+        data:
+          type: object
+          additionalProperties: false
+          required: [assetId, alt, caption]
+          properties:
+            assetId: { type: [string, "null"], format: uuid }
+            alt: { type: string, maxLength: 500, description: "Trống là ảnh trang trí, phải đánh dấu decorative" }
+            decorative: { type: boolean }
+            caption: { type: string, maxLength: 500 }
+    VideoBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: video }
+        data:
+          type: object
+          additionalProperties: false
+          required: [assetId, title, captionsId, transcript]
+          properties:
+            assetId: { type: [string, "null"], format: uuid }
+            title: { type: string, maxLength: 200 }
+            captionsId: { type: [string, "null"], format: uuid }
+            transcript: { type: string, maxLength: 50000 }
+    FileBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: file }
+        data:
+          type: object
+          additionalProperties: false
+          required: [assetId, label]
+          properties:
+            assetId: { type: [string, "null"], format: uuid }
+            label: { type: string, maxLength: 200 }
+    QuizBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: quiz }
+        data:
+          type: object
+          additionalProperties: false
+          required: [prompt, multiple, options, explanation, mustPass]
+          properties:
+            prompt: { type: string, maxLength: 2000 }
+            multiple: { type: boolean }
+            options: { type: array, maxItems: 10, items: { type: object, additionalProperties: false, required: [id, text, correct], properties: { id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }, text: { type: string, maxLength: 500 }, correct: { type: boolean } } } }
+            explanation: { type: string, maxLength: 2000 }
+            mustPass: { type: boolean, description: Phải trả lời đúng mới xong bài }
+    ScenarioBlock:
+      type: object
+      additionalProperties: false
+      required: [id, type, data]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        type: { const: scenario }
+        data:
+          type: object
+          additionalProperties: false
+          required: [situation, question, choices]
+          properties:
+            situation: { type: string, maxLength: 5000 }
+            question: { type: string, maxLength: 1000 }
+            choices: { type: array, maxItems: 6, items: { type: object, additionalProperties: false, required: [id, text, feedback, best], properties: { id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }, text: { type: string, maxLength: 500 }, feedback: { type: string, maxLength: 1000 }, best: { type: boolean } } } }
+    LearnerLesson:
+      type: object
+      required: [id, title, chapter, minutes, blocks, assets, lastBlock, answers, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        chapter: { type: string }
+        minutes: { type: [integer, "null"] }
+        blocks: { type: array, description: "Như Block nhưng quiz bỏ `correct`, `explanation`; scenario bỏ `feedback`, `best`", items: { type: object } }
+        assets: { type: array, items: { type: object, required: [id, kind, fileName, mime, bytes, url], properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/AssetKind" }, fileName: { type: string }, mime: { type: string }, bytes: { type: integer }, url: { type: string } } } }
+        lastBlock: { type: [string, "null"] }
+        answers: { type: object, description: Theo mã khối, additionalProperties: { $ref: "#/components/schemas/BlockResult" } }
+        completedAt: { type: [string, "null"], format: date-time }
+    BlockResult:
+      type: object
+      required: [choice, correct, tries, explanation, feedback]
+      properties:
+        choice: { type: array, items: { type: string } }
+        correct: { type: boolean, description: Với tình huống là đã chọn cách tốt nhất }
+        tries: { type: integer }
+        explanation: { type: [string, "null"], description: Có khi trả lời đúng hoặc đã thử 2 lần }
+        feedback: { type: [string, "null"], description: Phản hồi của lựa chọn trong tình huống }
+    QuestionInput:
+      type: object
+      required: [kind, topic, difficulty, text, options, answer, explanation]
+      properties:
+        kind: { enum: [single, multiple, written] }
+        topic: { type: string, minLength: 1, maxLength: 100 }
+        difficulty: { type: integer, minimum: 1, maximum: 5 }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+        options: { type: array, maxItems: 10, description: "2 đến 10 lựa chọn, trống với written", items: { type: object, additionalProperties: false, required: [id, text], properties: { id: { type: string, pattern: "^[a-z0-9-]{1,40}$" }, text: { type: string, minLength: 1, maxLength: 1000 } } } }
+        answer: { type: array, maxItems: 10, description: "Mã lựa chọn đúng: single đúng 1, multiple từ 1, written trống", items: { type: string, maxLength: 40 } }
+        explanation: { type: string, maxLength: 2000 }
+    BankQuestion:
+      allOf:
+        - { $ref: "#/components/schemas/QuestionInput" }
+        - type: object
+          required: [id, rowVersion, retired, locked, usedIn, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            rowVersion: { type: integer }
+            retired: { type: boolean }
+            locked: { type: boolean, description: Đã dùng nên không sửa được }
+            usedIn: { type: integer, description: Số đề đang dùng }
+            createdAt: { type: string, format: date-time }
+    ExamInput:
+      type: object
+      additionalProperties: false
+      required: [title, durationMinutes, passPercent, maxAttempts, questions]
+      properties:
+        rowVersion: { type: integer, description: Bắt buộc khi sửa }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        durationMinutes: { type: integer, minimum: 1, maximum: 480 }
+        passPercent: { type: integer, minimum: 1, maximum: 100 }
+        maxAttempts: { type: integer, minimum: 1, maximum: 100 }
+        questions: { type: array, maxItems: 300, items: { type: object, additionalProperties: false, required: [id, points], properties: { id: { type: string, format: uuid }, points: { type: integer, minimum: 1, maximum: 100 } } } }
+    ExamDraft:
+      type: object
+      required: [id, versionId, rowVersion, title, durationMinutes, passPercent, maxAttempts, questions]
+      properties:
+        id: { type: string, format: uuid }
+        versionId: { type: string, format: uuid }
+        rowVersion: { type: integer }
+        title: { type: string }
+        durationMinutes: { type: integer }
+        passPercent: { type: integer }
+        maxAttempts: { type: integer }
+        questions: { type: array, items: { allOf: [{ $ref: "#/components/schemas/BankQuestion" }, { type: object, required: [points], properties: { points: { type: integer } } }] } }

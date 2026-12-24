@@ -94,5 +94,27 @@ select pg_temp.must_fail($$update seats set state='completed' where position=1$$
 select pg_temp.must_fail($$update enrollments set withdrawn_at=now() where id='00000000-0000-0000-0000-000000000e03'$$,'23514');
 update enrollments set withdrawn_at=now(), withdraw_reason='Xin nghỉ' where id='00000000-0000-0000-0000-000000000e03';
 select pg_temp.must_fail($$insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e03','00000000-0000-0000-0000-0000000000d3','met')$$,'LM014');
+-- GĐ3: khóa bản chờ duyệt, một bản nháp mỗi khóa, câu hỏi đã dùng, tệp khóa khác, tiến độ bài tự soạn
+select pg_temp.must_fail($$insert into course_versions(course_id,number) values ('00000000-0000-0000-0000-0000000000c1',3)$$,'23505');
+select pg_temp.must_fail($$update exams set title='đổi' where id='00000000-0000-0000-0000-0000000000e1'$$,'LM002');
+select pg_temp.must_fail($$insert into exam_questions(exam_id,question_id,position,points) values ('00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000f1',1,1)$$,'LM002');
+select pg_temp.must_fail($$update questions set answer_key='["b"]' where id='00000000-0000-0000-0000-0000000000f1'$$,'LM016');
+update questions set retired_at=now(), topic='đổi được' where id='00000000-0000-0000-0000-0000000000f1';
+insert into questions(id,course_id,kind,topic,difficulty,prompt,options,answer_key) values ('00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000c1','single','x',1,'{}','[]','["a"]');
+insert into exam_questions(exam_id,question_id,position,points) values ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-0000000000f2',1,1);
+update questions set answer_key='["b"]' where id='00000000-0000-0000-0000-0000000000f2';
+insert into lessons(id,version_id,chapter,position,title,blocks) values ('00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-0000000000a2','1',1,'Bài tự soạn','[]');
+insert into courses(id,code,title) values ('00000000-0000-0000-0000-0000000000c2','KHAC','Khóa khác');
+insert into assets(id,course_id,kind,file_name,mime,bytes,sha256,storage_prefix,uploaded_by) values ('00000000-0000-0000-0000-000000000071','00000000-0000-0000-0000-0000000000c2','image','a.png','image/png',1,sha256('a'),'a','00000000-0000-0000-0000-000000000001');
+select pg_temp.must_fail($$insert into lesson_assets values ('00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-000000000071')$$,'LM017');
+select pg_temp.must_fail($$update course_versions set status='in_review' where id='00000000-0000-0000-0000-0000000000a2'$$,'23514');
+update course_versions set status='in_review', submitted_by='00000000-0000-0000-0000-000000000001', submitted_at=now() where id='00000000-0000-0000-0000-0000000000a2';
+select pg_temp.must_fail($$update lessons set title='đổi' where id='00000000-0000-0000-0000-000000000091'$$,'LM015');
+select pg_temp.must_fail($$update questions set prompt='{"text":"đổi"}' where id='00000000-0000-0000-0000-0000000000f2'$$,'LM016');
+select pg_temp.must_fail($$delete from exam_questions where exam_id='00000000-0000-0000-0000-0000000000e2'$$,'LM002');
+insert into enrollments(id,class_id,user_id) values ('00000000-0000-0000-0000-000000000e04','00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-000000000001');
+insert into lesson_progress(enrollment_id,lesson_id) values ('00000000-0000-0000-0000-000000000e04','00000000-0000-0000-0000-000000000091');
+select pg_temp.must_fail($$insert into lesson_progress(enrollment_id,lesson_id) values ('00000000-0000-0000-0000-000000000e01','00000000-0000-0000-0000-000000000091')$$,'LM018');
+select pg_temp.must_fail($$insert into lesson_progress(enrollment_id,lesson_id) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-000000000091')$$,'LM013');
 rollback;
 \echo LUAT_DATABASE_DAT

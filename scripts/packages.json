@@ -29,6 +29,8 @@
     {"id": "3.2", "step": "code", "owner": "api-rust", "title": "Lưu nháp, duyệt, xuất bản"},
     {"id": "3.3", "step": "code", "owner": "web-ui", "title": "Trình soạn bài"},
     {"id": "3.4", "step": "code", "owner": "scorm", "title": "Xuất gói SCORM 1.2"},
+    {"id": "3.7", "step": "code", "owner": "api-rust", "title": "Kho tệp, học bài tự soạn, ngân hàng câu hỏi, bài thi, điều kiện"},
+    {"id": "3.8", "step": "code", "owner": "web-ui", "title": "Học bài tự soạn, câu hỏi, bài thi, điều kiện, duyệt, so hai bản"},
     {"id": "3.5", "step": "code", "owner": "main", "title": "Ghép và kịch bản kiểm thử"},
     {"id": "3.6", "step": "review", "owner": "main", "title": "Rà HTML và tệp do người dùng đưa lên"} ] },
   "GD5": { "title": "Học trọn vẹn", "packages": [
