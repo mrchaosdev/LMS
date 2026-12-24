@@ -45,6 +45,11 @@ function newCourse() {
   return { enrollment, api: `${APP}/api/enrollments/${enrollment}/lessons/${lesson}`, progress };
 }
 
+// Lời chào lần đầu che trang; kịch bản lớp học đã thử riêng hộp thoại đó.
+test.beforeAll(() => {
+  sql("insert into user_preferences(user_id,welcomed_at) values ('10000000-0000-4000-8000-000000000002',now()) on conflict (user_id) do update set welcomed_at=now()");
+});
+
 test("học dở, mở lại đúng chỗ, phải trả lời đúng mới xong bài", async ({ browser }) => {
   const { enrollment, progress } = newCourse();
   const page = await signedIn(browser, "e2e-learner", { viewport: { width: 360, height: 740 } });

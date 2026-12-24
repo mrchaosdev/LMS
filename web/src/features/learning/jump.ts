@@ -15,9 +15,17 @@ export function jumpTo(blockId: string | null, at: number | null, cue?: string) 
   target.focus({ preventScroll: true });
 }
 
-/** Khối đầu tiên còn thấy dưới mép trên màn hình, và giây video nếu khối đó là video đang xem. */
+/**
+ * Chỗ người học đang ở: video vừa phát mà còn thấy trên màn hình thì lấy đúng giây của nó, dù phía trên còn chữ.
+ * Không có thì lấy khối đầu tiên còn thấy dưới mép trên.
+ */
 export function hereNow(): { blockId: string | null; atSeconds: number | null } {
-  const block = [...document.querySelectorAll<HTMLElement>("[id^='khoi-']")].find((b) => b.getBoundingClientRect().bottom > 120);
-  const video = block?.querySelector("video");
-  return { blockId: block?.id.slice("khoi-".length) ?? null, atSeconds: video && video.currentTime > 0 ? Math.floor(video.currentTime) : null };
+  const blocks = [...document.querySelectorAll<HTMLElement>("[id^='khoi-']")];
+  const idOf = (b: HTMLElement | undefined) => b?.id.slice("khoi-".length) ?? null;
+  for (const block of blocks) {
+    const video = block.querySelector("video");
+    const box = video?.getBoundingClientRect();
+    if (video && box && video.played.length > 0 && box.bottom > 120 && box.top < window.innerHeight) return { blockId: idOf(block), atSeconds: Math.floor(video.currentTime) };
+  }
+  return { blockId: idOf(blocks.find((b) => b.getBoundingClientRect().bottom > 120)), atSeconds: null };
 }

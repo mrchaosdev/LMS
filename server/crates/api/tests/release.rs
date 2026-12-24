@@ -168,9 +168,9 @@ async fn enrolling_twice_is_safe_and_capacity_is_all_or_nothing() {
     let person = |email: &str| json!({ "email": email, "fullName": "Học viên" });
     let two = json!({ "learners": [person("a@example.test"), person("A@example.test"), person("b@example.test")] });
     let (status, result) = app.post(&room.coordinator, &path, Some(two.clone())).await;
-    assert_eq!((status, result), (StatusCode::OK, json!({ "added": 2, "already": 0 })));
+    assert_eq!((status, result), (StatusCode::OK, json!({ "added": 2, "already": 0, "blocked": [] })));
     let (_, again) = app.post(&room.coordinator, &path, Some(two)).await;
-    assert_eq!(again, json!({ "added": 0, "already": 2 }));
+    assert_eq!(again, json!({ "added": 0, "already": 2, "blocked": [] }));
     let third = json!({ "learners": [person("c@example.test")] });
     let (status, problem) = app.post(&room.coordinator, &path, Some(third)).await;
     assert_eq!((status, &problem["code"]), (StatusCode::CONFLICT, &json!("class_full")));

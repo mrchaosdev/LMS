@@ -1,6 +1,6 @@
 {
   "phase": "GD5",
-  "step": "test",
+  "step": "retest",
   "done": [
     "5.1",
     "5.2",
@@ -10,7 +10,16 @@
     "5.6",
     "5.7"
   ],
-  "results": {},
+  "results": {
+    "5-path": "ĐẠT",
+    "5-regrade": "ĐẠT",
+    "5-learn": "HỎNG",
+    "5-submit": "ĐẠT",
+    "5-schema": "ĐẠT",
+    "5-api": "HỎNG",
+    "5-domain": "ĐẠT",
+    "5-web": "ĐẠT"
+  },
   "retested": [],
   "finished": [
     "GD0",
