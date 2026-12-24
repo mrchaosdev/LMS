@@ -38,9 +38,9 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 5.2 | Lộ trình, tiên quyết, tái chứng nhận, hồ sơ học tập, danh sách chờ | api-rust | gói trước | xong | |
 | 5.3 | Trình học, trình phát video, ghi chú, trang tự học | web-ui | gói trước | xong | |
 | 5.4 | Video, phụ đề, bài nộp, chấm chéo, phúc khảo, ngân hàng câu hỏi | api-rust | gói trước | xong | |
-| 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | đang làm | |
-| 5.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | chờ | |
-| 5.7 | Rà tệp tải lên, link video, quyền chấm | main | gói trước | chờ | |
+| 5.5 | Nộp bài, chấm, phúc khảo, khảo sát, ngân hàng câu hỏi | web-ui | gói trước | xong | |
+| 5.6 | Ghép, dữ liệu mẫu, kịch bản kiểm thử | main | gói trước | xong | |
+| 5.7 | Rà tệp tải lên, link video, quyền chấm | main | gói trước | xong | |
 | 6.1 | Hợp đồng sổ điểm, huy hiệu, bảng xếp hạng, hội thoại, kiểm duyệt | main | gói trước | chờ | |
 | 6.2 | Sổ điểm, cấp độ, huy hiệu, chuỗi ngày, bảng xếp hạng, thử thách | api-rust | gói trước | chờ | |
 | 6.3 | Hồ sơ, huy hiệu, bảng xếp hạng, thử thách, quyền ẩn tên | web-ui | gói trước | chờ | |
@@ -109,3 +109,5 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Còn nợ: cách ghi hoàn thành bài học không phải SCORM (GĐ3).
 - Migration GĐ2 đổi số thành 0004.
 - Hợp đồng GĐ6 phải thêm: công bố kết quả "chưa đạt" (hiện người trượt bị giữ lại, không có quyết định cuối), `courseId` trong ghi chú để lọc theo khóa, 200 cho addToWaitlist khi đã chờ, chấm lại được câu bỏ trống khi phúc khảo.
+- Điểm do người chấm vẫn giấu tới khi công bố (luật GĐ1, có test giữ). Web nói rõ "Đã chấm, điểm hiện khi lớp công bố" thay vì hiện 0 điểm.
+- Hợp đồng GĐ6 thêm nữa: buổi vắng trong `MyEnrollmentDetail`, để nút xin học bù chỉ hiện ở buổi vắng. Thanh điều hướng quản trị đã 13 mục, phải gom nhóm trước khi thêm.

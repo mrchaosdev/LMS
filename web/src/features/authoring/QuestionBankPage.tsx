@@ -16,6 +16,7 @@ import { SearchField } from "@/shared/ui/SearchField";
 import { Select } from "@/shared/ui/Select";
 import { StatusTag } from "@/shared/ui/StatusTag";
 import { KINDS, QuestionForm } from "./QuestionForm";
+import { QuestionImport } from "./QuestionImport";
 import { workspaceKey, type BankQuestion, type Workspace } from "./types";
 
 const FILTERS = ["q", "kind", "topic", "difficulty", "state"];
@@ -27,6 +28,7 @@ export function QuestionBankPage() {
   const topics = (list.data as { topics?: string[] } | undefined)?.topics ?? [];
   const course = useQuery({ queryKey: workspaceKey(courseId), queryFn: ({ signal }) => api<Workspace>(`/courses/${courseId}`, { signal }) });
   const [editing, setEditing] = useState<BankQuestion | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const retire = useMutation({
     mutationFn: (q: BankQuestion) => api(`/questions/${q.id}/retired`, { method: "PUT", body: { retired: !q.retired } }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["questions", courseId] }),
@@ -52,6 +54,7 @@ export function QuestionBankPage() {
           <Button look="cta" onClick={() => setEditing("new")}>
             {t("bank.new")}
           </Button>
+          <Button onClick={() => setImporting(true)}>{t("qimport.open")}</Button>
         </div>
         {retire.error && (
           <p role="alert" className="font-semibold text-bad">
@@ -94,6 +97,9 @@ export function QuestionBankPage() {
         )}
         <Pager list={list} />
       </PageBody>
+      <Dialog open={importing} onClose={() => setImporting(false)} title={t("qimport.open")}>
+        {importing && <QuestionImport courseId={courseId} onClose={() => setImporting(false)} />}
+      </Dialog>
       <Dialog open={editing !== null} onClose={() => setEditing(null)} title={t(editing === "new" ? "bank.new" : "bank.edit")}>
         {editing !== null && <QuestionForm courseId={courseId} question={editing === "new" ? null : editing} topics={topics} onClose={() => setEditing(null)} />}
       </Dialog>

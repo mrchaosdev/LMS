@@ -28,7 +28,7 @@ function Shell({ me }: { me: Me }) {
   const active = picked && owns(picked, pathname) ? picked : (roles.find((r) => owns(r, pathname)) ?? picked ?? roles[0]);
   const title = titleFor(pathname);
   // Lớp học, đơn và trang học viên tự vẽ dải tên của mình (PageBand).
-  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.|khoa\/.|doanh-nghiep-khach\/.|tai-khoan)/.test(pathname);
+  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.|khoa\/.|doanh-nghiep-khach\/.|xu-ly-yeu-cau\/.|nhan-xet\/.|quan-ly-lo-trinh|tai-khoan)/.test(pathname);
   const change = (role: Role) => {
     setPicked(role);
     const home = NAV[role][0];
@@ -68,7 +68,7 @@ function Shell({ me }: { me: Me }) {
             </button>
           </div>
           <div id="viec" className={`${open ? "grid gap-3 pb-4" : "hidden"} @5xl:block`}>
-            <nav aria-label={t("common.main")} className="grid gap-1 @5xl:-mx-3 @5xl:flex">
+            <nav aria-label={t("common.main")} className="grid gap-1 @5xl:-mx-3 @5xl:flex @5xl:flex-wrap">
               {active &&
                 NAV[active].map((item) => (
                   <NavLink

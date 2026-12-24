@@ -8,6 +8,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Loading } from "@/shared/ui/Loading";
 import { PageBody } from "@/shared/ui/PageBand";
+import { AssignmentsTab } from "./AssignmentsTab";
 import { CheckPanel } from "./CheckPanel";
 import { CompareTab } from "./CompareTab";
 import { CriteriaTab } from "./CriteriaTab";
@@ -21,7 +22,7 @@ import { anyStuck, anyUnsaved, flushAll, isUploading, useWork } from "./store";
 import { versionKey, type Version } from "./types";
 
 /** Các thẻ của bàn soạn. */
-const TABS = ["noi-dung", "bai-thi", "dieu-kien", "so-sanh", "kiem"] as const;
+const TABS = ["noi-dung", "bai-thi", "bai-nop", "dieu-kien", "so-sanh", "kiem"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Cảnh báo khi rời trang mà còn chữ hoặc tệp chưa tới máy chủ, hay đề và điều kiện chưa bấm lưu. */
@@ -111,6 +112,7 @@ function Desk({ version }: { version: Version }) {
   const label = (x: Tab) =>
     x === "noi-dung" ? t("editor.tab.content")
     : x === "bai-thi" ? t("editor.tab.exams")
+    : x === "bai-nop" ? t("editor.tab.assignments")
     : x === "dieu-kien" ? t("editor.tab.criteria")
     : x === "so-sanh" ? t("editor.tab.compare")
     : `${t(version.can.review ? "editor.tab.decide" : version.can.edit ? "editor.tab.check" : "editor.tab.review")}${version.openComments > 0 ? ` (${version.openComments})` : ""}`;
@@ -164,6 +166,8 @@ function Desk({ version }: { version: Version }) {
         </div>
         {tab === "bai-thi" ? (
           <ExamsTab version={version} onDirty={setFormDirty} />
+        ) : tab === "bai-nop" ? (
+          <AssignmentsTab version={version} onDirty={setFormDirty} />
         ) : tab === "dieu-kien" ? (
           <CriteriaTab version={version} onDirty={setFormDirty} />
         ) : tab === "so-sanh" ? (

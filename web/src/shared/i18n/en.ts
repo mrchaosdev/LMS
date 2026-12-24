@@ -1,3 +1,5 @@
+import { desk } from "./en/desk";
+import { work } from "./en/work";
 import { admin } from "./en/admin";
 import { auth } from "./en/auth";
 import { authoring } from "./en/authoring";
@@ -17,4 +19,4 @@ import { orders } from "./en/orders";
 import { staff } from "./en/staff";
 import type { Messages } from "./index";
 
-export const en: Messages = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff, ...orders, ...authoring, ...review, ...study, ...lesson };
+export const en: Messages = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff, ...orders, ...authoring, ...review, ...study, ...lesson, ...work, ...desk };

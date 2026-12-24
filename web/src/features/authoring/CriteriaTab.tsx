@@ -8,17 +8,18 @@ import { Select } from "@/shared/ui/Select";
 import { focusIfLost, keepFocus } from "./keepFocus";
 import { versionKey, type Criterion, type CriterionKind, type Version } from "./types";
 
-const KINDS: CriterionKind[] = ["lessons", "attendance", "practical", "exam", "manual"];
+const KINDS: CriterionKind[] = ["lessons", "attendance", "practical", "exam", "assignment", "manual"];
 type Row = Criterion & { key: string };
 const rowsOf = (items: Criterion[]): Row[] => items.map((c) => ({ ...c, key: c.id ?? crypto.randomUUID() }));
 /** Đúng các trường máy chủ nhận cho từng loại. */
-const input = ({ id, label, kind, required, minPercent, examId }: Criterion) => ({
+const input = ({ id, label, kind, required, minPercent, examId, assignmentId }: Criterion) => ({
   ...(id ? { id } : {}),
   label: label.trim(),
   kind,
   required,
   ...(kind === "attendance" && minPercent ? { minPercent } : {}),
   ...(kind === "exam" && examId ? { examId } : {}),
+  ...(kind === "assignment" && assignmentId ? { assignmentId } : {}),
 });
 
 /** Điều kiện để được công bố đạt. Lưu cả danh sách một lần, bằng nút. */
@@ -58,11 +59,11 @@ export function CriteriaTab({ version, onDirty }: { version: Version; onDirty: (
     write(next);
   };
   const taken = (kind: CriterionKind, key: string) => (kind === "lessons" || kind === "attendance") && rows.some((r) => r.kind === kind && r.key !== key);
-  const wrong = (r: Row) => (!r.label.trim() ? "crit2.needLabel" : r.kind === "exam" && !version.exams.some((e) => e.id === r.examId) ? "crit2.needExam" : null);
+  const wrong = (r: Row) => (!r.label.trim() ? "crit2.needLabel" : r.kind === "exam" && !version.exams.some((e) => e.id === r.examId) ? "crit2.needExam" : r.kind === "assignment" && !version.assignments.some((a) => a.id === r.assignmentId) ? "crit2.needAssignment" : null);
   const valid = rows.every((r) => !wrong(r));
   const add = () => {
     const kind: CriterionKind = rows.some((r) => r.kind === "lessons") ? "manual" : "lessons";
-    write([...rows, { key: crypto.randomUUID(), label: kind === "lessons" ? t("crit2.defaultLessons") : "", kind, required: true, minPercent: null, examId: null }]);
+    write([...rows, { key: crypto.randomUUID(), label: kind === "lessons" ? t("crit2.defaultLessons") : "", kind, required: true, minPercent: null, examId: null, assignmentId: null }]);
   };
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -106,6 +107,12 @@ export function CriteriaTab({ version, onDirty }: { version: Version; onDirty: (
               <p className="font-semibold text-wait">{t("crit2.noExam")}</p>
             ) : (
               <Select label={t("crit2.exam")} value={r.examId ?? ""} onChange={(e) => set(r.key, { examId: e.target.value || null })} options={[["", t("crit2.pickExam")], ...version.exams.map((x): [string, string] => [x.id, x.title])]} />
+            ))}
+          {r.kind === "assignment" &&
+            (version.assignments.length === 0 ? (
+              <p className="font-semibold text-wait">{t("crit2.noAssignment")}</p>
+            ) : (
+              <Select label={t("crit2.assignment")} value={r.assignmentId ?? ""} onChange={(e) => set(r.key, { assignmentId: e.target.value || null })} options={[["", t("crit2.pickAssignment")], ...version.assignments.map((x): [string, string] => [x.id, x.title])]} />
             ))}
           {editable && wrong(r) && <p className="text-table font-semibold text-wait">{t(wrong(r)!)}</p>}
           <div className="flex flex-wrap items-center gap-2">

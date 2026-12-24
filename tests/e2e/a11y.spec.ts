@@ -7,12 +7,13 @@ const COURSE = "/khoa-hoc/danh-gia-vien-noi-bo-iso-9001";
 const STUDIO = "/khoa/46100000-0000-4000-8000-000000000001";
 const DESK = `${STUDIO}/ban/46200000-0000-4000-8000-000000000001`;
 const STUDY = "/hoc/47000000-0000-4000-8000-000000000001";
+const WORK = "47400000-0000-4000-8000-000000000001";
 const SCREENS: [string, string[]][] = [
   ["e2e-owner", ["/duyet", STUDIO, `${STUDIO}/cau-hoi`, DESK, `${DESK}?tab=bai-thi`, `${DESK}?tab=dieu-kien`, `${DESK}?tab=so-sanh`, `${DESK}?tab=kiem`]],
   ["", ["/", "/khoa-hoc", COURSE, `${COURSE}/dang-ky`, "/lich-khai-giang", "/doanh-nghiep?khoa=haccp-can-ban", "/tra-chung-chi", "/dang-nhap"]],
-  ["e2e-hoc-vien-1", ["/hoc", STUDY, `${STUDY}/bai/47200000-0000-4000-8000-000000000001`, "/lo-trinh", "/ghi-chu", "/ho-so", "/chung-chi", "/tai-khoan"]],
-  ["e2e-giang-vien", ["/lop", `/lop/${SAMPLE}`, `/lop/${SAMPLE}?tab=diem-danh`, `/lop/${SAMPLE}?tab=thong-tin`]],
-  ["e2e-quan-tri", ["/quan-tri/tong-quan", "/quan-tri", "/quan-tri/chung-chi", "/quan-tri/nhat-ky", "/dang-ky-hoc", "/danh-muc", "/danh-muc/31000000-0000-4000-8000-000000000001", `/lop/${SAMPLE}?tab=ghi-danh`]],
+  ["e2e-hoc-vien-1", ["/hoc", STUDY, `${STUDY}/bai/47200000-0000-4000-8000-000000000001`, "/lo-trinh", "/ghi-chu", "/ho-so", "/chung-chi", "/tai-khoan", `${STUDY}/bai-nop/47300000-0000-4000-8000-000000000001`, "/nhan-xet", "/yeu-cau"]],
+  ["e2e-giang-vien", ["/lop", `/lop/${SAMPLE}`, `/lop/${SAMPLE}?tab=diem-danh`, `/lop/${SAMPLE}?tab=thong-tin`, `/lop/${WORK}?tab=bai-nop`, `/lop/${WORK}/bai-nop/47500000-0000-4000-8000-000000000004`]],
+  ["e2e-quan-tri", ["/quan-tri/tong-quan", "/quan-tri", "/quan-tri/chung-chi", "/quan-tri/nhat-ky", "/dang-ky-hoc", "/danh-muc", "/danh-muc/31000000-0000-4000-8000-000000000001", `/lop/${SAMPLE}?tab=ghi-danh`, `/lop/${WORK}?tab=cho`, "/lop/47400000-0000-4000-8000-000000000002?tab=khao-sat", "/xu-ly-yeu-cau", "/quan-ly-lo-trinh", "/quan-ly-lo-trinh/moi", "/quan-ly-lo-trinh/47700000-0000-4000-8000-000000000001"]],
 ];
 
 // Lời chào lần đầu che trang; kịch bản lớp học đã thử riêng hộp thoại đó.
@@ -28,7 +29,7 @@ async function open(page: Page, path: string) {
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("rộng 360px: không tràn ngang", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   for (const [token, paths] of SCREENS) {
     const page = await signedIn(browser, token, { viewport: { width: 360, height: 740 } });
     for (const path of paths) {
@@ -39,7 +40,7 @@ test("rộng 360px: không tràn ngang", async ({ browser }) => {
 });
 
 test("chữ 200%: không tràn ngang", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   for (const [token, paths] of SCREENS) {
     const page = await signedIn(browser, token, { viewport: { width: 1280, height: 800 } });
     // Như khi người dùng tăng cỡ chữ mặc định của trình duyệt lên gấp đôi.
@@ -52,7 +53,7 @@ test("chữ 200%: không tràn ngang", async ({ browser }) => {
 });
 
 test("mọi ô nhập, nút và liên kết đều có tên; mỗi trang một tiêu đề lớn", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   for (const [token, paths] of SCREENS) {
     const page = await signedIn(browser, token);
     for (const path of paths) {

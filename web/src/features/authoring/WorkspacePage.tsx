@@ -13,6 +13,7 @@ import { Loading } from "@/shared/ui/Loading";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
 import { ReasonDialog } from "@/shared/ui/ReasonDialog";
 import { StatusTag } from "@/shared/ui/StatusTag";
+import { Requirements } from "./Requirements";
 import { versionKey, workspaceKey, type Version, type VersionSummary, type Workspace } from "./types";
 
 const TONE = { draft: "wait", in_review: "wait", published: "ok", archived: "neutral" } as const;
@@ -170,6 +171,7 @@ export function WorkspacePage() {
             </li>
           ))}
         </ol>
+        <Requirements course={course} />
       </PageBody>
       {asking?.kind === "delete" && (
         <Confirm

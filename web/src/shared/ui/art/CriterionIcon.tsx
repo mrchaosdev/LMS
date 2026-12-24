@@ -1,6 +1,6 @@
 import { HelmetShape } from "./Helmet";
 
-export type Criterion = "lessons" | "attendance" | "practice" | "exam" | "profile";
+export type Criterion = "lessons" | "attendance" | "practice" | "exam" | "assignment" | "profile";
 
 function Art({ kind }: { kind: Criterion }) {
   switch (kind) {
@@ -37,6 +37,14 @@ function Art({ kind }: { kind: Criterion }) {
           <circle className="fill-brand" cx="16" cy="26" r="3" />
           <circle className="fill-brand" cx="16" cy="36" r="3" />
           <path className="fill-steel" d="M22 14h12v4H22zM22 24h12v4H22zM22 34h12v4H22z" />
+        </g>
+      );
+    case "assignment":
+      return (
+        <g>
+          <path className="fill-paper stroke-brand" d="M9 4h22l8 8v32H9z" strokeWidth="3" />
+          <path className="fill-steel" d="M15 16h16v4H15zM15 25h16v4H15z" />
+          <path className="fill-safety" d="M15 36 32 19l6 6-17 17h-6z" />
         </g>
       );
     case "profile":

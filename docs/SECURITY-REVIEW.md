@@ -118,11 +118,12 @@ Rà bằng đọc mã. Kết quả chạy test xem `reports/GD5/`.
 | Đổi điểm đã chốt | Đạt. Chỉ qua yêu cầu đã chấp nhận, có dòng `grade_changes`, sau công bố không được giảm | `server/crates/store/src/decide.rs:178` |
 | Hai người cùng xử lý một yêu cầu | Đạt. Khóa ghi danh rồi yêu cầu, người sau nhận 409 | `server/crates/store/src/decide.rs:38` |
 | Khảo sát ẩn danh | Đạt. Câu trả lời không trỏ tới người, dưới 5 người không hiện kết quả, không ghi nhật ký giờ trả lời | `server/crates/store/src/survey.rs:50` |
+| Hiện bài nộp, lời phê, yêu cầu trên trình duyệt | Đạt. Dựng bằng React, không chèn HTML | `web/src/features/assignments/SubmissionView.tsx` |
 
 Đã sửa khi rà: một lần nộp từng nhận được tới 10 GB, nay trần tổng 1 GB.
 
 Rủi ro chấp nhận ở GĐ5:
-- Nội dung bài và thông tin ẩn trong tệp Word, PDF vẫn có thể có tên người nộp. Cần nhắc học viên trước khi nộp.
+- Nội dung bài và thông tin ẩn trong tệp Word, PDF vẫn có thể có tên người nộp. Trang nộp bài có nhắc.
 - Người xem hai cửa sổ hoặc để video chạy không nhìn vẫn được tính là đã xem.
 - Tệp nộp chưa quét virus. Tài liệu luôn tải về, không mở trong trang.
 - Lớp quá ít người thì khảo sát vẫn có thể đoán được người viết qua nội dung nhận xét.

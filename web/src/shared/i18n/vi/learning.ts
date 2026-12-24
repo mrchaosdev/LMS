@@ -41,6 +41,7 @@ export const learning = {
   "enr.sessions": "Lịch học",
   "enr.lastPass": "Lần gần nhất: đạt {score} trên {max} điểm",
   "enr.lastFail": "Lần gần nhất: chưa đạt, {score} trên {max} điểm",
+  "enr.lastHidden": "Đã chấm. Điểm hiện khi lớp công bố kết quả.",
   "enr.lastWaiting": "Đã nộp, đang chờ chấm câu tự luận",
 
   "lesson.position": "Bài {n} trong {total}",

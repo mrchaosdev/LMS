@@ -17,7 +17,7 @@ import { Outline } from "./Outline";
 import { Situation } from "./Situation";
 import type { CourseDetail } from "./types";
 
-const ICON = { lessons: "lessons", attendance: "attendance", practical: "practice", exam: "exam", manual: "profile" } as const;
+const ICON = { lessons: "lessons", attendance: "attendance", practical: "practice", exam: "exam", manual: "profile", assignment: "assignment" } as const;
 
 export const useCourse = (slug: string) =>
   useQuery({

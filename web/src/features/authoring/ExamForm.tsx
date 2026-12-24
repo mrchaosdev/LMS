@@ -10,6 +10,7 @@ import { Field, INPUT } from "@/shared/ui/Field";
 import { Loading } from "@/shared/ui/Loading";
 import { Pager } from "@/shared/ui/Pager";
 import { SearchField } from "@/shared/ui/SearchField";
+import { DrawsEditor, drawOk, type DrawRow } from "./DrawsEditor";
 import { focusIfLost, keepFocus } from "./keepFocus";
 import { versionKey, type BankQuestion, type ExamDraft, type Version } from "./types";
 
@@ -69,6 +70,7 @@ export function ExamForm({ version, exam, onDirty, onClose, onReload }: { versio
     pass: String(exam.passPercent),
     attempts: String(exam.maxAttempts),
     questions: exam.questions.map((q) => ({ ...q, pointsText: String(q.points) })),
+    draws: (exam.draws ?? []).map((d, i): DrawRow => ({ key: String(i), topic: d.topic, difficulty: d.difficulty, countText: String(d.count), pointsText: String(d.points), available: d.available })),
   });
   const [data, setData] = useState(start);
   const [dirty, setDirty] = useState(false);
@@ -95,12 +97,16 @@ export function ExamForm({ version, exam, onDirty, onClose, onReload }: { versio
           passPercent: Number(sent.pass),
           maxAttempts: Number(sent.attempts),
           questions: sent.questions.map((q) => ({ id: q.id, points: Number(q.pointsText) })),
+          draws: sent.draws.map((d) => ({ topic: d.topic, difficulty: d.difficulty, count: Number(d.countText), points: Number(d.pointsText) })),
         },
       }),
     onSuccess: (saved, sent) => {
       client.setQueryData(["exam", exam.id], saved);
       // Sửa tiếp trong lúc đang lưu thì phần mới vẫn là chưa lưu.
       if (latest.current === sent) {
+        const draws = sent.draws.map((d, i) => ({ ...d, available: saved.draws?.[i]?.available }));
+        latest.current = { ...sent, draws };
+        setData(latest.current);
         setDirty(false);
         focusIfLost(status.current);
       }
@@ -115,7 +121,7 @@ export function ExamForm({ version, exam, onDirty, onClose, onReload }: { versio
       onClose();
     },
   });
-  const valid = data.title.trim() !== "" && inRange(data.duration, 480) && inRange(data.pass, 100) && inRange(data.attempts, 100) && data.questions.every((q) => inRange(q.pointsText, 100));
+  const valid = data.title.trim() !== "" && inRange(data.duration, 480) && inRange(data.pass, 100) && inRange(data.attempts, 100) && data.questions.every((q) => inRange(q.pointsText, 100)) && data.draws.every(drawOk);
   const send = (event: FormEvent) => {
     event.preventDefault();
     if (valid && !save.isPending) save.mutate(latest.current);
@@ -133,7 +139,7 @@ export function ExamForm({ version, exam, onDirty, onClose, onReload }: { versio
   const total = data.questions.reduce((sum, q) => sum + (Number(q.pointsText) || 0), 0);
   // Máy chủ không xóa đề đang gắn vào điều kiện đạt, nên nói trước.
   const usedBy = version.criteria.find((c) => c.examId === exam.id);
-  const conflict = save.error instanceof ApiError && save.error.status === 409;
+  const conflict = save.error instanceof ApiError && save.error.title === "conflict";
 
   return (
     <div className={`grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 ${editable ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
@@ -180,9 +186,10 @@ export function ExamForm({ version, exam, onDirty, onClose, onReload }: { versio
             ))}
           </ol>
         )}
+        <DrawsEditor courseId={version.course.id} rows={data.draws} editable={editable} onChange={(draws) => set({ draws })} />
         {(save.error || remove.error) && (
           <div role="alert" className="grid justify-items-start gap-2 border-l-8 border-bad pl-3">
-            <p className="font-semibold text-bad">{conflict ? t("exam2.conflict") : errorText(save.error ?? remove.error)}</p>
+            <p className="font-semibold text-bad">{conflict ? t("exam2.conflict") : remove.error instanceof ApiError && remove.error.title === "in_use" ? t("exam2.inUse") : errorText(save.error ?? remove.error)}</p>
             {conflict && (
               <Button onClick={onReload}>
                 {t("lesson.reload")}

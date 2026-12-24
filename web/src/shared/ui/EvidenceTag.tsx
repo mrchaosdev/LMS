@@ -14,7 +14,7 @@ export function EvidenceTag({ status }: { status: EvidenceStatus }) {
   return <span className={`inline-block rounded-field px-2 py-1 text-table ${EVIDENCE_LOOK[status]}`}>{t(`ev.${status}`)}</span>;
 }
 
-const ICON: Record<CriterionKind, IconKind> = { lessons: "lessons", attendance: "attendance", practical: "practice", exam: "exam", manual: "profile" };
+const ICON: Record<CriterionKind, IconKind> = { lessons: "lessons", attendance: "attendance", practical: "practice", exam: "exam", assignment: "assignment", manual: "profile" };
 
 /** Đồ vật của từng loại điều kiện, giống đầu cột bảng trong bản mẫu. */
 export function KindIcon({ kind, className }: { kind: CriterionKind; className?: string }) {

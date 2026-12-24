@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { formatTime, t } from "@/shared/i18n";
 import { api, errorText } from "@/shared/lib/api";
-import { useIsAdmin, useMe } from "@/shared/lib/session";
+import { useIsAdmin } from "@/shared/lib/session";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { TextArea } from "@/shared/ui/TextArea";
@@ -43,10 +43,9 @@ export function CommentForm({ versionId, lessonId }: { versionId: string; lesson
 export function ReviewPanel({ version }: { version: Version }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const me = useMe().data;
   const admin = useIsAdmin();
   // Quản trị duyệt bài mình gửi thì được, nhưng nhật ký ghi lại.
-  const own = admin && me?.fullName === version.submittedBy;
+  const own = admin && version.submittedByMe;
   const [deciding, setDeciding] = useState<"publish" | "return" | null>(null);
   const [comment, setComment] = useState("");
   const decide = useMutation({

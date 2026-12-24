@@ -59,6 +59,7 @@ export function CompareTab({ version, onLesson }: { version: Version; onLesson: 
         <>
           <Group title={t("diff.lessons")} items={d.lessons} onOpen={onLesson} />
           <Group title={t("editor.tab.exams")} items={d.exams} onOpen={undefined} />
+          <Group title={t("editor.tab.assignments")} items={d.assignments} onOpen={undefined} />
           <Group title={t("editor.tab.criteria")} items={d.criteria} onOpen={undefined} />
         </>
       )}

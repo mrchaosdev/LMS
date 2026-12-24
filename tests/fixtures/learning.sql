@@ -17,7 +17,7 @@ insert into assignments(id,version_id,title,instructions,rubric,pass_percent,max
 insert into criteria(version_id,position,label,kind,config) values
  ('47100000-0000-4000-8000-000000000001',1,'Bài học','lessons','{}'),
  ('47100000-0000-4000-8000-000000000001',2,'Phiếu không phù hợp','assignment','{"assignmentId":"47300000-0000-4000-8000-000000000001"}');
-update course_versions set status='published',published_at=now() where id='47100000-0000-4000-8000-000000000001';
+update course_versions set status='published',published_by='10000000-0000-4000-8000-000000000001',published_at=now() where id='47100000-0000-4000-8000-000000000001';
 insert into classes(id,version_id,code,title,capacity,starts_on,ends_on) values
  ('47400000-0000-4000-8000-000000000001','47100000-0000-4000-8000-000000000001','PKPH-01','Viết phiếu không phù hợp, tháng này',10,current_date-6,current_date+20);
 insert into class_staff(class_id,user_id,role) values
@@ -64,7 +64,7 @@ insert into course_requirements(course_id,requires_id) values ('46100000-0000-40
 insert into courses(id,code,title,owner_id,validity_months) values ('47000000-0000-4000-8000-000000000002','NB-SO-CUU','Sơ cứu tại nơi làm việc','10000000-0000-4000-8000-000000000001',24);
 insert into course_versions(id,course_id,number) values ('47100000-0000-4000-8000-000000000002','47000000-0000-4000-8000-000000000002',1);
 insert into criteria(id,version_id,position,label,kind) values ('47600000-0000-4000-8000-000000000001','47100000-0000-4000-8000-000000000002',1,'Hoàn thành thực hành','manual');
-update course_versions set status='published',published_at=now()-interval '23 months' where id='47100000-0000-4000-8000-000000000002';
+update course_versions set status='published',published_by='10000000-0000-4000-8000-000000000001',published_at=now()-interval '23 months' where id='47100000-0000-4000-8000-000000000002';
 insert into classes(id,version_id,code,title,capacity,starts_on,ends_on) values
  ('47400000-0000-4000-8000-000000000002','47100000-0000-4000-8000-000000000002','SC-CU','Sơ cứu tại nơi làm việc, khóa trước',20,current_date-700,current_date-690);
 insert into class_staff(class_id,user_id,role) values ('47400000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001','coordinator');

@@ -1,4 +1,5 @@
 // Kiểu lấy đúng từ contracts/api.yaml.
+import type { AssignmentState } from "./work";
 export type Role = "learner" | "instructor" | "coordinator" | "course_owner" | "employer" | "finance" | "admin";
 export type RoleGrant = { role: Role; organizationId?: string | null };
 export type Me = { id: string; email: string; fullName: string; roles: RoleGrant[]; next: "done" | "mfa" | "mfa_setup" };
@@ -8,9 +9,9 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 export type ProblemCode =
   | "unauthenticated" | "forbidden" | "not_found" | "invalid" | "attempt_closed" | "deadline_passed" | "no_attempts_left"
   | "package_rejected" | "bad_credentials" | "mfa_required" | "rate_limited" | "class_full" | "already_released"
-  | "enrollment_expired" | "not_enough_seats" | "order_closed" | "seat_in_use" | "file_rejected" | "class_cancelled" | "version_locked" | "version_incomplete" | "question_locked" | "conflict" | "unavailable" | "internal";
+  | "enrollment_expired" | "not_enough_seats" | "order_closed" | "seat_in_use" | "file_rejected" | "class_cancelled" | "version_locked" | "version_incomplete" | "question_locked" | "requirements_missing" | "submission_closed" | "in_use" | "conflict" | "unavailable" | "internal";
 
-export type CriterionKind = "lessons" | "attendance" | "practical" | "exam" | "manual";
+export type CriterionKind = "lessons" | "attendance" | "practical" | "exam" | "assignment" | "manual";
 export type EvidenceStatus = "met" | "missing" | "failed" | "exempt";
 export type LessonStatus = "passed" | "completed" | "failed" | "incomplete" | "browsed" | "not attempted";
 export type ClassKind = "scheduled" | "self_paced";
@@ -32,6 +33,7 @@ export type LearnerState = "ready" | "held" | "released" | "withdrawn";
 export type LearnerRow = {
   enrollmentId: string; fullName: string; email: string; organizationName: string | null; state: LearnerState;
   evidence: EvidenceCell[]; certificateCode: string | null; expiresAt: string | null;
+  missingRequirements?: string[]; extraPercent?: number | null;
 };
 export type EvidenceEntry = { status: EvidenceStatus; detail: Record<string, unknown>; note: string | null; recordedBy: string | null; recordedAt: string };
 export type AttendanceRow = { enrollmentId: string; fullName: string; present: boolean | null };
@@ -46,13 +48,15 @@ export type MyEnrollment = {
   enrollmentId: string; classTitle: string; courseTitle: string; kind: ClassKind; startsOn: string; endsOn: string;
   expiresAt: string | null; released: boolean; certificateCode: string | null; done: number; total: number;
 };
-export type Result = { attemptId: string; status: "submitted" | "graded"; submittedAt: string; score?: number | null; maxScore?: number; passed?: boolean | null };
+export type Result = { attemptId: string; status: "submitted" | "graded"; submittedAt: string; score?: number | null; maxScore?: number; passed?: boolean | null; topics?: { topic: string; points: number; maxPoints: number }[]; canAppeal?: boolean };
 export type Lesson = { id: string; chapter: string; position: number; title: string; required: boolean; scorm: boolean; status: LessonStatus };
 export type MyExam = {
   id: string; title: string; durationMinutes: number; passPercent: number; attemptsLeft: number; openAttemptId: string | null; last: Result | null;
 };
 export type MyEnrollmentDetail = MyEnrollment & {
   criteria: Criterion[]; evidence: EvidenceCell[]; sessions: ClassSession[]; lessons: Lesson[]; exams: MyExam[];
+  assignments: { id: string; title: string; dueAt: string | null; state: AssignmentState; submissionsLeft: number }[];
+  requirements: { title: string; met: boolean }[]; extraPercent: number | null; canAskExtension: boolean;
 };
 export type Question = {
   id: string; position: number; points: number; kind: "single" | "multiple" | "written"; prompt: { text?: string };

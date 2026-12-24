@@ -1,3 +1,4 @@
+import { ExportButton } from "@/shared/ui/ExportButton";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
@@ -59,6 +60,9 @@ export function Source({ orderId, excel, onRows }: Props) {
       {excel ? (
         <div className="grid gap-2">
           <p id={`${id}-rule`}>{t("assign.excelRule")}</p>
+          <div className="justify-self-start">
+            <ExportButton path="/import-templates/learners.xlsx" fileName="mau-hoc-vien.xlsx" label={t("cls.enroll.template")} />
+          </div>
           <label htmlFor={id} className="font-semibold">
             {t("assign.file")}
           </label>

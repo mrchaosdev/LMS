@@ -13,6 +13,9 @@ import { EvidenceTab } from "./EvidenceTab";
 import { GradingTab } from "./GradingTab";
 import { InfoTab } from "./InfoTab";
 import { useClass } from "./queries";
+import { SubmissionsTab } from "./SubmissionsTab";
+import { SurveyTab } from "./SurveyTab";
+import { WaitlistTab } from "./WaitlistTab";
 import { ReleaseDialog } from "./ReleaseDialog";
 
 function stepsOf(c: ClassDetail): Step[] {
@@ -55,7 +58,10 @@ export function ClassPage() {
     { key: "bang-chung", label: t("cls.tab.evidence"), show: true },
     { key: "diem-danh", label: t("cls.tab.attendance"), show: c.kind === "scheduled" },
     { key: "cham-bai", label: t("cls.tab.grading"), show: instructor && !cancelled },
+    { key: "bai-nop", label: t("cls.tab.submissions"), show: (instructor || coordinator) && c.criteria.some((x) => x.kind === "assignment") },
     { key: "ghi-danh", label: t("cls.tab.enroll"), show: coordinator && !cancelled },
+    { key: "cho", label: t("cls.tab.waitlist"), show: coordinator && !cancelled },
+    { key: "khao-sat", label: t("cls.tab.survey"), show: true },
     { key: "thong-tin", label: t("cls.tab.info"), show: true },
   ].filter((x) => x.show);
   const tab = tabs.find((x) => x.key === params.get("tab"))?.key ?? "bang-chung";
@@ -134,6 +140,9 @@ export function ClassPage() {
         {tab === "diem-danh" && <AttendanceTab detail={c} today={todayInVietnam()} />}
         {tab === "cham-bai" && <GradingTab classId={id} />}
         {tab === "ghi-danh" && <EnrollTab detail={c} />}
+        {tab === "bai-nop" && <SubmissionsTab classId={id} />}
+        {tab === "cho" && <WaitlistTab detail={c} />}
+        {tab === "khao-sat" && <SurveyTab classId={id} />}
         {tab === "thong-tin" && <InfoTab detail={c} />}
       </PageBody>
       {coordinator && !cancelled && (

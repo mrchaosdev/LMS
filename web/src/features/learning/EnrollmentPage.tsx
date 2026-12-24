@@ -3,11 +3,14 @@ import { formatDate, t } from "@/shared/i18n";
 import type { MyEnrollmentDetail } from "@/shared/lib/types";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorState } from "@/shared/ui/ErrorState";
-import { EvidenceHistory } from "@/shared/ui/EvidenceHistory";
 import { EvidenceTag, KindIcon } from "@/shared/ui/EvidenceTag";
 import { Loading } from "@/shared/ui/Loading";
 import { PageBand, PageBody } from "@/shared/ui/PageBand";
+import { RequestButton } from "@/shared/ui/RequestButton";
 import { SessionList } from "@/shared/ui/SessionList";
+import { useMe } from "@/shared/lib/session";
+import { Assignments } from "./Assignments";
+import { ConditionPanel } from "./ConditionPanel";
 import { Exams } from "./Exams";
 import { Lessons } from "./Lessons";
 import { isExpired, nextStep } from "./next";
@@ -43,16 +46,32 @@ function Conditions({ detail }: { detail: MyEnrollmentDetail }) {
                   </span>
                   <EvidenceTag status={status} />
                 </button>
-                {open === c.id && (
-                  <div className="border-l-8 border-brand bg-surface p-3">
-                    <EvidenceHistory enrollmentId={detail.enrollmentId} criterionId={c.id} />
-                  </div>
-                )}
+                {open === c.id && <ConditionPanel detail={detail} criterion={c} status={status} />}
               </li>
             );
           })}
       </ul>
     </section>
+  );
+}
+
+/** Khóa tiên quyết, giờ thi thêm, và những việc xin theo cả lớp. */
+function Extras({ detail }: { detail: MyEnrollmentDetail }) {
+  const name = useMe().data?.fullName ?? "";
+  const missing = detail.requirements.filter((r) => !r.met);
+  return (
+    <>
+      {missing.length > 0 && (
+        <p className="border-l-8 border-signal bg-paper p-4 font-semibold break-words">{t("enr.requires", { list: missing.map((r) => r.title).join(", ") })}</p>
+      )}
+      {detail.extraPercent ? <p className="border-l-8 border-mid bg-paper p-4">{t("enr.extraTime", { percent: detail.extraPercent })}</p> : null}
+      {(detail.canAskExtension || detail.certificateCode) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {detail.canAskExtension && <RequestButton enrollmentId={detail.enrollmentId} kind="extension" label={t("ask.kind.extension")} subject={detail.classTitle} />}
+          {detail.certificateCode && <RequestButton enrollmentId={detail.enrollmentId} kind="certificate_name" label={t("ask.kind.certificate_name")} subject={detail.courseTitle} name={name} />}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -96,11 +115,13 @@ export function EnrollmentPage() {
       <PageBody>
         {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
         <Expiry expiresAt={d.expiresAt} />
+        <Extras key={d.enrollmentId} detail={d} />
         <Survey key={d.enrollmentId} enrollmentId={d.enrollmentId} />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid gap-8">
             <Conditions detail={d} />
             <Lessons detail={d} />
+            <Assignments detail={d} />
           </div>
           <div className="grid gap-8">
             <Exams detail={d} />

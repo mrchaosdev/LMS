@@ -41,6 +41,7 @@ export const learning: Record<keyof typeof vi, string> = {
   "enr.sessions": "Schedule",
   "enr.lastPass": "Last attempt: passed with {score} of {max}",
   "enr.lastFail": "Last attempt: not passed, {score} of {max}",
+  "enr.lastHidden": "Graded. The score appears when the class releases results.",
   "enr.lastWaiting": "Submitted, written answers waiting to be graded",
   "lesson.position": "Lesson {n} of {total}",
   "lesson.back": "Back to the class",

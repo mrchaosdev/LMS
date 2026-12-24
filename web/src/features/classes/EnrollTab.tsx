@@ -7,6 +7,8 @@ import type { ClassDetail } from "@/shared/lib/types";
 import { Button } from "@/shared/ui/Button";
 import { TextArea } from "@/shared/ui/TextArea";
 import { parseList } from "@/shared/lib/parseList";
+import { ExportButton } from "@/shared/ui/ExportButton";
+import { BlockedList, type EnrollResult } from "./BlockedList";
 import { classKey, learnersKey } from "./queries";
 
 export function EnrollTab({ detail }: { detail: ClassDetail }) {
@@ -15,14 +17,19 @@ export function EnrollTab({ detail }: { detail: ClassDetail }) {
   const lines = parseList(text);
   const broken = lines.filter((l) => l.problem).length;
   const left = detail.capacity - detail.counts.enrolled - detail.counts.reserved;
+  const [waiver, setWaiver] = useState("");
   const enroll = useMutation({
-    mutationFn: () =>
-      api<{ added: number; already: number }>(`/classes/${detail.id}/enrollments`, {
+    mutationFn: (reason: string) =>
+      api<EnrollResult>(`/classes/${detail.id}/enrollments`, {
         method: "POST",
-        body: { learners: lines.map(({ email, fullName }) => ({ email, fullName })) },
+        body: { learners: lines.map(({ email, fullName }) => ({ email, fullName })), ...(reason ? { waiver: reason } : {}) },
       }),
-    onSuccess: () => {
-      setText("");
+    onSuccess: (result) => {
+      // Còn người bị chặn thì giữ danh sách để cho miễn; người đã vào sẽ được bỏ qua khi gửi lại.
+      if (result.blocked.length === 0) {
+        setText("");
+        setWaiver("");
+      }
       void client.invalidateQueries({ queryKey: classKey(detail.id) });
       void client.invalidateQueries({ queryKey: learnersKey(detail.id) });
       void client.invalidateQueries({ queryKey: ["classes"] });
@@ -32,19 +39,29 @@ export function EnrollTab({ detail }: { detail: ClassDetail }) {
   const blocked = lines.length === 0 || lines.length > 200 || broken > 0;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!blocked && !enroll.isPending) enroll.mutate();
+    if (!blocked && !enroll.isPending) enroll.mutate("");
   };
 
   return (
     <form className="grid gap-4" onSubmit={submit}>
       {enroll.data && (
         <div role="status" className="flex flex-wrap items-center gap-x-4 border-l-8 border-ok bg-paper p-4">
-          <p className="font-semibold">{t("cls.enroll.done", enroll.data)}</p>
+          <p className="font-semibold">{t("cls.enroll.done", { added: enroll.data.added, already: enroll.data.already })}</p>
           <Link to={`/lop/${detail.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {t("cls.enroll.see")}
           </Link>
         </div>
       )}
+      {enroll.data && enroll.data.blocked.length > 0 && (
+        <div className="grid max-w-3xl gap-3 border-l-8 border-signal bg-paper p-4">
+          <BlockedList blocked={enroll.data.blocked} />
+          <TextArea label={t("cls.waiver")} hint={t("cls.waiverHint")} rows={3} maxLength={2000} value={waiver} onChange={(e) => setWaiver(e.target.value)} />
+          <Button className="justify-self-start" disabled={waiver.trim().length < 10 || enroll.isPending || blocked} onClick={() => enroll.mutate(waiver.trim())}>
+            {t("cls.waiverSubmit")}
+          </Button>
+        </div>
+      )}
+      <ExportButton path="/import-templates/learners.xlsx" fileName="mau-hoc-vien.xlsx" label={t("cls.enroll.template")} />
       <div className="max-w-3xl">
         <TextArea
           label={t("cls.enroll.paste")}

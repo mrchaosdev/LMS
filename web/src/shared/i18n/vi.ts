@@ -1,3 +1,5 @@
+import { desk } from "./vi/desk";
+import { work } from "./vi/work";
 import { admin } from "./vi/admin";
 import { auth } from "./vi/auth";
 import { authoring } from "./vi/authoring";
@@ -16,4 +18,4 @@ import { list } from "./vi/list";
 import { orders } from "./vi/orders";
 import { staff } from "./vi/staff";
 
-export const vi = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff, ...orders, ...authoring, ...review, ...study, ...lesson } as const;
+export const vi = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff, ...orders, ...authoring, ...review, ...study, ...lesson, ...work, ...desk } as const;

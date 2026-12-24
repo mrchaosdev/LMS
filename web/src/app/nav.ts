@@ -10,6 +10,8 @@ const orders: Item = { to: "/don", label: "nav.orders" };
 const organizations: Item = { to: "/doanh-nghiep-khach", label: "nav.organizations" };
 const courses: Item = { to: "/danh-muc", label: "nav.courses" };
 const reviews: Item = { to: "/duyet", label: "nav.reviews" };
+const requestQueue: Item = { to: "/xu-ly-yeu-cau", label: "nav.requestQueue" };
+const pathAdmin: Item = { to: "/quan-ly-lo-trinh", label: "nav.pathAdmin" };
 
 /** Chỉ là gợi ý đường đi. Quyền do máy chủ kiểm trên từng bản ghi. */
 export const NAV: Record<Role, Item[]> = {
@@ -19,10 +21,12 @@ export const NAV: Record<Role, Item[]> = {
     { to: "/ghi-chu", label: "nav.notes" },
     { to: "/ho-so", label: "nav.transcript" },
     { to: "/chung-chi", label: "nav.certificates" },
+    { to: "/nhan-xet", label: "nav.peer" },
+    { to: "/yeu-cau", label: "nav.requests" },
     { to: "/khoa-hoc", label: "nav.findCourses" },
   ],
   instructor: classes,
-  coordinator: [...classes, registrations],
+  coordinator: [...classes, registrations, requestQueue, pathAdmin],
   course_owner: [...classes, courses, reviews],
   employer: [orders],
   finance: [orders, organizations, registrations],
@@ -32,6 +36,8 @@ export const NAV: Record<Role, Item[]> = {
     organizations,
     registrations,
     { to: "/lop", label: "nav.classes" },
+    requestQueue,
+    pathAdmin,
     courses,
     reviews,
     { to: "/quan-tri", label: "nav.accounts" },

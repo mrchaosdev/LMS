@@ -9,6 +9,7 @@ import { EvidenceHistory, historyKey } from "@/shared/ui/EvidenceHistory";
 import { EvidenceTag, KindIcon } from "@/shared/ui/EvidenceTag";
 import { TextArea } from "@/shared/ui/TextArea";
 import { CertificateActions } from "@/shared/ui/CertificateActions";
+import { Accommodation } from "./Accommodation";
 import { ExtendForm } from "./ExtendForm";
 import { MoveActions } from "./MoveActions";
 import { classKey, learnersKey } from "./queries";
@@ -114,6 +115,8 @@ export function EvidencePanel({ ref, detail, learner, criterion, onClose, onChan
             onDone={refresh}
           />
         )}
+        {(learner.missingRequirements?.length ?? 0) > 0 && <p className="font-semibold break-words text-wait">{t("cls.blockedMissing", { list: learner.missingRequirements!.join(", ") })}</p>}
+        {coordinator && !locked && <Accommodation key={learner.enrollmentId} learner={learner} onChanged={refresh} />}
         {coordinator && detail.kind === "self_paced" && !locked && <ExtendForm detail={detail} learner={learner} />}
         {coordinator && !locked && <MoveActions detail={detail} learner={learner} onMoved={onMoved} />}
         {learner.certificateCode && <CertificateActions code={learner.certificateCode} name={learner.fullName} canWithdraw={coordinator} />}

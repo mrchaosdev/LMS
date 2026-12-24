@@ -49,11 +49,14 @@ function SubmitDialog({ version, onClose }: { version: Version; onClose: () => v
 }
 
 /** Chỗ còn thiếu trước khi gửi duyệt. Bấm vào là tới đúng bài và khối. */
-type Props = { version: Version; onJump: (lessonId: string, blockId: string | null) => void; onTab: (tab: "bai-thi" | "dieu-kien", examId?: string) => void };
+type Props = { version: Version; onJump: (lessonId: string, blockId: string | null) => void; onTab: (tab: "bai-thi" | "bai-nop" | "dieu-kien", itemId?: string) => void };
 
 /** Mã thiếu sửa được ở thẻ nào. */
 const tabFor = (code: string) =>
-  ["no_criteria", "criterion_exam_missing", "exam_not_used"].includes(code) ? "dieu-kien" : code.startsWith("exam_") ? "bai-thi" : null;
+  ["no_criteria", "criterion_exam_missing", "exam_not_used", "criterion_assignment_missing", "assignment_not_used"].includes(code) ? "dieu-kien"
+  : code.startsWith("exam_") ? "bai-thi"
+  : code.startsWith("assignment_") ? "bai-nop"
+  : null;
 
 export function CheckPanel({ version, onJump, onTab }: Props) {
   const [sending, setSending] = useState(false);
@@ -96,7 +99,7 @@ export function CheckPanel({ version, onJump, onTab }: Props) {
                     const what = t(`problem.${p.code}` as Key);
                     const title = p.lessonId ? lessons.get(p.lessonId) : undefined;
                     return (
-                      <li key={`${p.code}-${p.lessonId}-${p.blockId}-${p.examId}-${i}`} className="border-b border-line">
+                      <li key={`${p.code}-${p.lessonId}-${p.blockId}-${p.examId}-${p.assignmentId}-${i}`} className="border-b border-line">
                         {p.lessonId ? (
                           <button type="button" className="block min-h-11 w-full bg-paper px-3 py-2 text-left hover:bg-selected" onClick={() => onJump(p.lessonId!, p.blockId)}>
                             <b className="block break-words underline underline-offset-4">{title ?? t("lesson.untitled")}</b>
@@ -109,11 +112,12 @@ export function CheckPanel({ version, onJump, onTab }: Props) {
                           <div className="bg-paper px-3 py-2">
                             <p>
                               {p.examId && <b>{version.exams.find((e) => e.id === p.examId)?.title}: </b>}
+                              {p.assignmentId && <b>{version.assignments.find((a) => a.id === p.assignmentId)?.title}: </b>}
                               {what}
                             </p>
                             {tabFor(p.code) && (
-                              <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={() => onTab(tabFor(p.code)!, p.examId ?? undefined)}>
-                                {t(tabFor(p.code) === "bai-thi" ? "check.goExam" : "check.goCriteria")}
+                              <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={() => onTab(tabFor(p.code)!, p.examId ?? p.assignmentId ?? undefined)}>
+                                {t(tabFor(p.code) === "bai-thi" ? "check.goExam" : tabFor(p.code) === "bai-nop" ? "check.goAssignment" : "check.goCriteria")}
                               </button>
                             )}
                           </div>

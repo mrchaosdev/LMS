@@ -89,6 +89,6 @@ export function errorText(error: unknown): string {
   if (error instanceof NetworkError) return t("err.network");
   if (!(error instanceof ApiError)) return t("err.unknown");
   if (getLang() === "vi" && error.title) return error.title;
-  const known: ProblemCode[] = ["unauthenticated", "forbidden", "not_found", "invalid", "bad_credentials", "mfa_required", "rate_limited", "conflict", "unavailable", "class_full", "already_released", "enrollment_expired", "no_attempts_left", "attempt_closed", "deadline_passed", "not_enough_seats", "order_closed", "seat_in_use", "file_rejected", "class_cancelled", "version_locked", "version_incomplete", "package_rejected"];
+  const known: ProblemCode[] = ["unauthenticated", "forbidden", "not_found", "invalid", "bad_credentials", "mfa_required", "rate_limited", "conflict", "unavailable", "class_full", "already_released", "enrollment_expired", "no_attempts_left", "attempt_closed", "deadline_passed", "not_enough_seats", "order_closed", "seat_in_use", "file_rejected", "class_cancelled", "version_locked", "version_incomplete", "package_rejected", "submission_closed", "in_use", "requirements_missing"];
   return t(known.includes(error.code) ? (`err.code.${error.code}` as Key) : "err.code.other");
 }
