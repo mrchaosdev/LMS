@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo";
+@import "./tokens.css";
+
+@layer base {
+  html { color: var(--color-ink); background: var(--color-paper); font-family: var(--font-sans); }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+  table { font-variant-numeric: tabular-nums; }
+  dialog::backdrop { background: color-mix(in srgb, var(--color-ink) 45%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,29 @@
+{
+  "GD0": [
+    { "id": "0-schema", "kind": "cmd", "name": "Luật trong database giữ đúng", "run": "bash tests/db/run.sh" },
+    { "id": "0-exam", "kind": "cargo", "name": "Lưu, nộp, chấm, gửi trùng, hết giờ", "run": "cargo test -p lms-api --test exam" },
+    { "id": "0-scorm-zip", "kind": "cargo", "name": "Từ chối gói SCORM nguy hiểm", "run": "cargo test -p lms-scorm" },
+    { "id": "0-scorm-resume", "kind": "cmd", "name": "Học dở, đóng, mở lại đúng vị trí", "run": "npx playwright test tests/e2e/scorm.spec.ts" },
+    { "id": "0-load", "kind": "cmd", "name": "1.000 người làm bài 10 phút rồi cùng nộp, không mất đáp án", "run": "k6 run tests/load/exam.js", "timeoutMinutes": 20 }
+  ],
+  "GD1": [
+    { "id": "1-access", "kind": "cargo", "name": "Không xem được dữ liệu người khác", "run": "cargo test -p lms-api --test access" },
+    { "id": "1-class", "kind": "cmd", "name": "Lớp 24 người từ ghi danh đến chứng chỉ, giữ lại người thiếu", "run": "npx playwright test tests/e2e/class.spec.ts" },
+    { "id": "1-a11y", "kind": "cmd", "name": "Bàn phím, 360px, chữ 200%", "run": "npx playwright test tests/e2e/a11y.spec.ts" }
+  ],
+  "GD2": [
+    { "id": "2-last-seat", "kind": "cargo", "name": "Hai người gán chỗ cuối, chỉ một người được", "run": "cargo test -p lms-api --test seats" },
+    { "id": "2-tenant", "kind": "cargo", "name": "Doanh nghiệp A không thấy dữ liệu B", "run": "cargo test -p lms-api --test tenant" },
+    { "id": "2-import", "kind": "cmd", "name": "Nhập Excel 200 dòng, báo lỗi đúng dòng", "run": "npx playwright test tests/e2e/import.spec.ts" }
+  ],
+  "GD3": [
+    { "id": "3-version", "kind": "cargo", "name": "Lớp cũ không đổi khi xuất bản bản mới", "run": "cargo test -p lms-api --test versions" },
+    { "id": "3-author", "kind": "cmd", "name": "Soạn, gửi duyệt, xuất bản", "run": "npx playwright test tests/e2e/author.spec.ts" },
+    { "id": "3-export", "kind": "cmd", "name": "Gói xuất ra nhập lại và chạy được", "run": "npx playwright test tests/e2e/export.spec.ts" }
+  ],
+  "GD4": [
+    { "id": "4-payment", "kind": "cargo", "name": "Thông báo thanh toán lặp chỉ mở khóa một lần", "run": "cargo test -p lms-api --test payments" },
+    { "id": "4-restore", "kind": "cmd", "name": "Khôi phục từ bản sao lưu", "run": "bash ops/restore-drill.sh" },
+    { "id": "4-regression", "kind": "cmd", "name": "Chạy lại mọi luồng trên môi trường giống thật", "run": "npx playwright test" }
+  ]
+}

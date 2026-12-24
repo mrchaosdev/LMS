@@ -1,0 +1,64 @@
+-- Mỗi khối phải bị database từ chối đúng mã lỗi. Chạy trên database trống.
+\set ON_ERROR_STOP on
+begin;
+insert into users(id,email,full_name) values
+ ('00000000-0000-0000-0000-000000000001','gv@example.test','Giảng viên mẫu'),
+ ('00000000-0000-0000-0000-000000000002','hv@example.test','Học viên mẫu');
+insert into courses(id,code,title) values ('00000000-0000-0000-0000-0000000000c1','ISO9001-IA','Mẫu');
+insert into course_versions(id,course_id,number) values ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000c1',1);
+insert into lessons(version_id,chapter,position,title,blocks) values ('00000000-0000-0000-0000-0000000000a1','1',1,'Bài 1','[]');
+insert into criteria(id,version_id,position,label,kind) values ('00000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000a1',1,'Thi','exam');
+insert into exams(id,version_id,title,duration_minutes,pass_percent) values ('00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000a1','Thi',30,70);
+insert into questions(id,course_id,kind,topic,difficulty,prompt,options,answer_key) values ('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000c1','single','x',1,'{}','[]','["a"]');
+update course_versions set status='published', published_at=now();
+insert into classes(id,version_id,code,title,capacity,starts_on,ends_on) values ('00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-0000000000a1','L1','Lớp 1',24,'2027-01-01','2027-01-02');
+insert into enrollments(id,class_id,user_id) values ('00000000-0000-0000-0000-000000000e01','00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-000000000002');
+insert into attempts(id,exam_id,enrollment_id,number,deadline_at,max_score) values ('00000000-0000-0000-0000-000000000a01','00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-000000000e01',1,now()+interval '30 min',1);
+insert into attempt_questions select '00000000-0000-0000-0000-000000000a01',id,1,1,kind,prompt,options,answer_key from questions;
+
+create function pg_temp.must_fail(q text, want text) returns void language plpgsql as $$
+begin
+  begin execute q;
+  exception when others then
+    if sqlstate = want then return; end if;
+    raise exception 'Sai mã lỗi % (cần %) cho: %', sqlstate, want, q;
+  end;
+  raise exception 'Không bị chặn: %', q;
+end $$;
+
+-- Lưu đáp án: bản đến muộn không ghi đè
+do $$ declare n int; begin
+  insert into answers values ('00000000-0000-0000-0000-000000000a01','00000000-0000-0000-0000-0000000000f1',5,'["b"]');
+  insert into answers(attempt_id,question_id,revision,value) values ('00000000-0000-0000-0000-000000000a01','00000000-0000-0000-0000-0000000000f1',4,'["a"]')
+    on conflict (attempt_id,question_id) do update set revision=excluded.revision,value=excluded.value where excluded.revision > answers.revision;
+  get diagnostics n = row_count;
+  if n <> 0 or (select value from answers) <> '["b"]' then raise exception 'Bản cũ đã ghi đè bản mới'; end if;
+end $$;
+select pg_temp.must_fail($$update lessons set title='đổi'$$,'LM002');
+select pg_temp.must_fail($$delete from criteria$$,'LM002');
+select pg_temp.must_fail($$update course_versions set status='draft', published_at=null$$,'LM002');
+select pg_temp.must_fail($$insert into attempts(exam_id,enrollment_id,number,deadline_at,max_score) values ('00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-000000000e01',2,now()+interval '1 min',1)$$,'23505');
+update attempts set status='submitted', submitted_at=now();
+select pg_temp.must_fail($$update answers set revision=6,value='["a"]'$$,'LM003');
+update answers set points=0;
+update attempts set status='graded', score=0;
+-- Hết giờ
+insert into attempts(id,exam_id,enrollment_id,number,started_at,deadline_at,max_score) values ('00000000-0000-0000-0000-000000000a02','00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-000000000e01',2,now()-interval '1 hour',now()-interval '1 min',1);
+insert into attempt_questions select '00000000-0000-0000-0000-000000000a02',id,1,1,kind,prompt,options,answer_key from questions;
+select pg_temp.must_fail($$insert into answers(attempt_id,question_id,revision,value) values ('00000000-0000-0000-0000-000000000a02','00000000-0000-0000-0000-0000000000f1',1,'["a"]')$$,'LM004');
+-- Bằng chứng, chứng chỉ, nhật ký
+insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e01','00000000-0000-0000-0000-0000000000d1','missing');
+select pg_temp.must_fail($$update evidence set status='met'$$,'LM001');
+select pg_temp.must_fail($$insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e01','00000000-0000-0000-0000-0000000000d1','exempt')$$,'23514');
+select pg_temp.must_fail($$insert into certificates(public_code,enrollment_id,issued_by) values ('aaaaaaaaaaaaaaaaaaaaaaaa','00000000-0000-0000-0000-000000000e01','00000000-0000-0000-0000-000000000001')$$,'LM006');
+insert into audit_log(action,entity,entity_id) values ('x','y','z');
+select pg_temp.must_fail($$delete from audit_log$$,'LM001');
+-- Chỗ: tạo đủ, không đổi tổng, không gán trùng người
+insert into organizations(id,name) values ('00000000-0000-0000-0000-000000000091','Doanh nghiệp mẫu');
+insert into orders(id,number,organization_id,buyer_id,class_id,seats_total,unit_price_vnd,expires_on) values ('00000000-0000-0000-0000-000000000081','D1','00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000b1',200,1000000,'2027-06-30');
+do $$ begin if (select count(*) from seats) <> 200 then raise exception 'Không đủ 200 chỗ'; end if; end $$;
+update seats set state='invited', assignee_email='a@example.test' where position=1;
+select pg_temp.must_fail($$update seats set state='invited', assignee_email='A@example.test' where position=2$$,'23505');
+select pg_temp.must_fail($$update orders set seats_total=300$$,'LM005');
+rollback;
+\echo LUAT_DATABASE_DAT

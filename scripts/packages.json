@@ -1,0 +1,36 @@
+{
+  "GD0": { "title": "Chứng minh rủi ro kỹ thuật", "packages": [
+    {"id": "0.1", "step": "contract", "owner": "main", "title": "Rà lại contracts cho thi và SCORM"},
+    {"id": "0.2", "step": "code", "owner": "api-rust", "title": "Bắt đầu, lưu, nộp, chấm bài thi"},
+    {"id": "0.3", "step": "code", "owner": "scorm", "title": "Nhập gói và trình chạy SCORM 1.2"},
+    {"id": "0.4", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "0.5", "step": "review", "owner": "main", "title": "Rà bảo mật theo SECURITY.md"} ] },
+  "GD1": { "title": "Chạy trọn một lớp", "packages": [
+    {"id": "1.0", "step": "contract", "owner": "ui-designer", "title": "Ba hướng thiết kế, người dùng chọn một", "needs": "design/DIRECTION.md"},
+    {"id": "1.1", "step": "contract", "owner": "main", "title": "API tài khoản, lớp, bằng chứng, chứng chỉ"},
+    {"id": "1.2", "step": "code", "owner": "api-rust", "title": "Đăng nhập, phân quyền, nhật ký, xác thực hai lớp"},
+    {"id": "1.3", "step": "code", "owner": "web-ui", "title": "Khung ứng dụng và component dùng chung"},
+    {"id": "1.4", "step": "code", "owner": "api-rust", "title": "Lớp, điểm danh, bằng chứng, công bố, chứng chỉ"},
+    {"id": "1.5", "step": "code", "owner": "web-ui", "title": "Màn hình Lớp học và Làm bài thi"},
+    {"id": "1.6", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "1.7", "step": "review", "owner": "main", "title": "Rà phân quyền và chấm điểm"} ] },
+  "GD2": { "title": "Doanh nghiệp", "packages": [
+    {"id": "2.1", "step": "contract", "owner": "main", "title": "API đơn, chỗ, lời mời, báo cáo"},
+    {"id": "2.2", "step": "code", "owner": "api-rust", "title": "Cấp chỗ, nhập Excel, thay người, báo cáo"},
+    {"id": "2.3", "step": "code", "owner": "web-ui", "title": "Màn hình Đơn đào tạo và xem trước file"},
+    {"id": "2.4", "step": "code", "owner": "main", "title": "Ghép, dữ liệu mẫu, kịch bản kiểm thử"},
+    {"id": "2.5", "step": "review", "owner": "main", "title": "Rà cách ly dữ liệu giữa doanh nghiệp"} ] },
+  "GD3": { "title": "Soạn bài giảng", "packages": [
+    {"id": "3.1", "step": "contract", "owner": "main", "title": "Mô hình 6 khối và luồng duyệt"},
+    {"id": "3.2", "step": "code", "owner": "api-rust", "title": "Lưu nháp, duyệt, xuất bản"},
+    {"id": "3.3", "step": "code", "owner": "web-ui", "title": "Trình soạn bài"},
+    {"id": "3.4", "step": "code", "owner": "scorm", "title": "Xuất gói SCORM 1.2"},
+    {"id": "3.5", "step": "code", "owner": "main", "title": "Ghép và kịch bản kiểm thử"},
+    {"id": "3.6", "step": "review", "owner": "main", "title": "Rà HTML và tệp do người dùng đưa lên"} ] },
+  "GD4": { "title": "Mở bán", "packages": [
+    {"id": "4.1", "step": "contract", "owner": "main", "title": "API thanh toán, đối soát, hoàn tiền"},
+    {"id": "4.2", "step": "code", "owner": "web-ui", "title": "Trang khóa học công khai và đặt chỗ"},
+    {"id": "4.3", "step": "code", "owner": "api-rust", "title": "Cổng thanh toán và hóa đơn điện tử"},
+    {"id": "4.4", "step": "code", "owner": "main", "title": "Ghép, hạ tầng, sao lưu và khôi phục"},
+    {"id": "4.5", "step": "review", "owner": "main", "title": "Rà toàn bộ và nhận báo cáo bảo mật độc lập"} ] }
+}

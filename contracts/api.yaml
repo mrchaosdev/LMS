@@ -1,0 +1,232 @@
+openapi: 3.1.0
+info:
+  title: LMS API
+  version: 0.1.0
+  description: |
+    Hợp đồng cho GĐ0. Phiên chính bổ sung ở bước `contract` của từng giai đoạn.
+    Quy ước chung: thời gian ISO 8601 UTC, tiền là số nguyên VND, danh sách phân trang bằng `cursor`.
+    Không tìm thấy và không có quyền xem đều trả 404, để không lộ bản ghi tồn tại.
+    Mọi lệnh ghi phải có `Origin` đúng bằng origin của ứng dụng, sai hoặc thiếu trả 403 `forbidden`.
+
+    Tên miền nội dung (`contentOrigin`) là máy chủ riêng, không nhận cookie, chỉ có hai đường dẫn đọc:
+    `GET /p/{expires}.{signature}/{storagePrefix}/{path}` trả tệp của gói; chữ ký HMAC-SHA256 trên `{expires}/{storagePrefix}`,
+    sống 4 giờ. `GET /player/{file}` trả khung chạy. Mọi lỗi trả 404.
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+servers: [{ url: /api }]
+security: [{ session: [] }]
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Máy chủ và database sẵn sàng
+      security: []
+      responses:
+        "200": { description: Sẵn sàng }
+        "503": { $ref: "#/components/responses/Problem" }
+  /exams/{examId}/attempts:
+    post:
+      operationId: startAttempt
+      summary: Bắt đầu lượt thi, hoặc trả lượt đang mở
+      description: |
+        Đề phải thuộc phiên bản khóa học của lớp, nếu không trả 404. Lượt đang mở đã quá hạn thì nộp trước rồi mới tính lượt mới.
+        Hết lượt trả 409 `no_attempts_left`. Bấm hai lần chỉ tạo một lượt.
+      parameters:
+        - { name: examId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enrollmentId]
+              properties: { enrollmentId: { type: string, format: uuid } }
+      responses:
+        "200": { description: Lượt đang mở, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
+        "201": { description: Lượt mới, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /attempts/{attemptId}:
+    get:
+      operationId: getAttempt
+      summary: Câu hỏi và đáp án đã lưu. Không bao giờ chứa đáp án đúng
+      parameters: [{ $ref: "#/components/parameters/attemptId" }]
+      responses:
+        "200": { description: Lượt thi, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /attempts/{attemptId}/answers/{questionId}:
+    put:
+      operationId: saveAnswer
+      summary: Lưu một đáp án. Chỉ nhận revision lớn hơn bản đang lưu
+      parameters:
+        - { $ref: "#/components/parameters/attemptId" }
+        - { name: questionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AnswerInput" }
+      responses:
+        "200":
+          description: Bản đang có hiệu lực. `accepted=false` nghĩa là bản gửi lên đã cũ
+          content: { application/json: { schema: { $ref: "#/components/schemas/SavedAnswer" } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /attempts/{attemptId}/submit:
+    post:
+      operationId: submitAttempt
+      summary: Nộp bài. Gọi lại trả đúng kết quả cũ. Nộp trễ vẫn nhận, chỉ chấm đáp án đã lưu trước hạn
+      parameters: [{ $ref: "#/components/parameters/attemptId" }]
+      responses:
+        "200": { description: Kết quả, content: { application/json: { schema: { $ref: "#/components/schemas/Result" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /scorm/packages:
+    post:
+      operationId: importScorm
+      summary: Nhập gói SCORM 1.2, tối đa 500 MB nén và 2 GB giải nén
+      description: |
+        Chỉ vai trò `course_owner` nội bộ, người khác nhận 403. Nhập lại đúng gói cũ (cùng SHA-256) trả 200 và mã cũ.
+        Gói bị từ chối trả 422 `package_rejected`, `title` nêu lý do.
+      requestBody:
+        required: true
+        content: { application/zip: { schema: { type: string, format: binary } } }
+      responses:
+        "200":
+          description: Gói này đã nhập từ trước
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScormPackage" } } }
+        "201":
+          description: Đã nhập
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScormPackage" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /enrollments/{enrollmentId}/lessons/{lessonId}/scorm:
+    parameters:
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: launchScorm
+      summary: Link chạy ngắn hạn và trạng thái đang lưu
+      description: Chỉ khi ghi danh là của người gọi, bài thuộc đúng phiên bản của lớp và là bài SCORM. `launchUrl` là trang chạy của gói; trình duyệt nạp nó qua khung `/player/`.
+      responses:
+        "200":
+          description: Thông tin chạy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [launchUrl, contentOrigin, state]
+                properties:
+                  launchUrl: { type: string, format: uri }
+                  contentOrigin: { type: string, format: uri }
+                  state: { oneOf: [{ $ref: "#/components/schemas/ScormState" }, { type: "null" }] }
+        "404": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveScorm
+      summary: Lưu trạng thái. Chỉ nhận sequence lớn hơn bản đang lưu
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScormState" } } }
+      responses:
+        "200":
+          description: Kết quả lưu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, sequence]
+                properties: { accepted: { type: boolean }, sequence: { type: integer } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: __Host-lms }
+  parameters:
+    attemptId: { name: attemptId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: Lỗi
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, status, title]
+      properties:
+        code:
+          type: string
+          enum: [unauthenticated, forbidden, not_found, invalid, attempt_closed, deadline_passed, no_attempts_left, package_rejected, conflict, unavailable, internal]
+        status: { type: integer }
+        title: { type: string, description: Câu tiếng Việt an toàn để hiển thị }
+        fields: { type: object, additionalProperties: { type: string } }
+    AnswerInput:
+      type: object
+      additionalProperties: false
+      required: [revision, value]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        value: { type: array, maxItems: 20, items: { type: string, maxLength: 10000 }, description: Mã đáp án đã chọn; câu tự luận là một phần tử }
+    SavedAnswer:
+      type: object
+      required: [accepted, revision, savedAt]
+      properties:
+        accepted: { type: boolean }
+        revision: { type: integer }
+        savedAt: { type: string, format: date-time }
+    Question:
+      type: object
+      required: [id, position, points, kind, prompt, options]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        points: { type: integer }
+        kind: { enum: [single, multiple, written] }
+        prompt: { type: object }
+        options: { type: array, items: { type: object, required: [id, text], properties: { id: { type: string }, text: { type: string } } } }
+        saved: { type: object, properties: { revision: { type: integer }, value: { type: array, items: { type: string } } } }
+    Attempt:
+      type: object
+      required: [id, status, serverNow, deadlineAt, questions]
+      properties:
+        id: { type: string, format: uuid }
+        status: { enum: [in_progress, submitted, graded] }
+        serverNow: { type: string, format: date-time, description: Trình duyệt đếm ngược theo giờ này }
+        deadlineAt: { type: string, format: date-time }
+        questions: { type: array, items: { $ref: "#/components/schemas/Question" } }
+    Result:
+      type: object
+      required: [attemptId, status, submittedAt]
+      properties:
+        attemptId: { type: string, format: uuid }
+        status: { enum: [submitted, graded], description: submitted khi còn câu tự luận chờ chấm }
+        submittedAt: { type: string, format: date-time }
+        score: { type: [integer, "null"] }
+        maxScore: { type: integer }
+        passed: { type: [boolean, "null"] }
+    ScormPackage:
+      type: object
+      required: [id, title]
+      properties: { id: { type: string, format: uuid }, title: { type: string } }
+    ScormState:
+      type: object
+      additionalProperties: false
+      required: [sequence, lessonStatus, lessonLocation, suspendData, totalSeconds]
+      properties:
+        sequence: { type: integer, minimum: 1 }
+        lessonStatus: { enum: [passed, completed, failed, incomplete, browsed, not attempted] }
+        lessonLocation: { type: string, maxLength: 1000 }
+        suspendData: { type: string, maxLength: 65536 }
+        practiceScore: { type: [number, "null"], minimum: 0, maximum: 100 }
+        totalSeconds: { type: integer, minimum: 0 }

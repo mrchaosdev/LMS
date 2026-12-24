@@ -1,0 +1,39 @@
+/* Nguồn duy nhất cho màu, cỡ chữ, khoảng cách. `initial` xóa bảng mặc định của Tailwind,
+   nên lớp như bg-purple-500 hay shadow-lg không tồn tại trong dự án này. */
+@theme {
+  --color-*: initial;
+  --color-ink: #16242d;
+  --color-muted: #50616b;
+  --color-paper: #ffffff;
+  --color-surface: #edf1f2;
+  --color-selected: #dfeaf3;
+  --color-line: #ccd5d9;
+  --color-control: #71828c;
+  --color-brand: #0b4f8a; /* Màu tạm: thay bằng mã chính thức của TÜV NORD */
+  --color-brand-strong: #083b68;
+  --color-ok: #1c6a43;
+  --color-wait: #855000;
+  --color-bad: #a1262b;
+
+  --font-*: initial;
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-table: 0.875rem;
+  --text-table--line-height: 1.45;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  --text-lesson: 1.125rem;
+  --text-lesson--line-height: 1.65;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.35;
+  --text-page: 1.75rem;
+  --text-page--line-height: 1.25;
+
+  --radius-*: initial;
+  --radius-field: 4px;
+  --radius-dialog: 8px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 8px 28px rgb(22 36 45 / 0.18);
+}
