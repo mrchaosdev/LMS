@@ -6,6 +6,8 @@ use uuid::Uuid;
 use crate::{StoreError, audit, peer};
 
 const MAX_FILES: i64 = 20;
+/// Tổng dung lượng một lần nộp, để một học viên không làm đầy đĩa.
+const MAX_TOTAL: i64 = 1024 * 1024 * 1024;
 
 /// Tệp của lần nộp `s`, còn `prefix` để `api` ký liên kết.
 macro_rules! files_json {
@@ -244,12 +246,16 @@ pub async fn add_file(pool: &PgPool, user_id: Uuid, submission_id: Uuid, new: &N
     if !draft {
         return Err(StoreError::SubmissionClosed);
     }
-    let count: i64 = sqlx::query_scalar("select count(*) from submission_files where submission_id = $1")
-        .bind(submission_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let (count, total): (i64, i64) =
+        sqlx::query_as("select count(*), coalesce(sum(bytes), 0)::int8 from submission_files where submission_id = $1")
+            .bind(submission_id)
+            .fetch_one(&mut *tx)
+            .await?;
     if count >= MAX_FILES {
         return Err(StoreError::Invalid { field: "name", message: "Tối đa 20 tệp một lần nộp." });
+    }
+    if total + new.bytes > MAX_TOTAL {
+        return Err(StoreError::Invalid { field: "name", message: "Tổng các tệp một lần nộp tối đa 1 GB." });
     }
     let file: Value = sqlx::query_scalar(
         "insert into submission_files (submission_id, file_name, mime, bytes, storage_prefix)

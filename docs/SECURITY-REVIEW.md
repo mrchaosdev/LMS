@@ -102,3 +102,27 @@ Rủi ro chấp nhận ở GĐ3:
 - Liên kết tệp đã ký dùng được tới 4 giờ kể cả khi học viên vừa bị rút khỏi lớp.
 - Chưa có trần dung lượng kho cho mỗi khóa. Chỉ chủ khóa và quản trị tải lên được. Cần theo dõi đĩa khi vận hành.
 - Tệp PDF và văn phòng không quét virus.
+
+## GĐ5, gói 5.7
+Rà bằng đọc mã. Kết quả chạy test xem `reports/GD5/`.
+
+| Mục | Kết quả | Chỗ kiểm |
+|---|---|---|
+| Phần trăm xem video | Đạt. Máy chủ gộp đoạn, giới hạn theo giờ của mình; gửi dồn hay gửi song song không được thêm | `server/crates/store/src/video.rs:73` |
+| Ghi chú riêng | Đạt. Lọc theo chủ, kể cả quản trị cũng không đọc | `server/crates/store/src/note.rs` |
+| Bài nộp của ai | Đạt. Học viên chỉ thấy bài mình, giảng viên chỉ thấy lớp mình, sai thì 404. Đã nộp thì khóa ở máy chủ và trigger | `server/crates/store/src/submission.rs:91` |
+| Tệp nộp | Đạt. Kiểm quyền trước khi nhận, loại theo chữ ký tệp, 20 tệp và 1 GB mỗi lần nộp | `server/crates/api/src/assignment.rs:219` |
+| Nhận xét chéo không lộ tên | Đạt. Tên tệp do máy chủ đặt, đường ký riêng, không đổi được sang đường có tên | `server/crates/api/src/content.rs:63` |
+| Không ai chấm, phúc khảo hay tự duyệt cho mình | Đạt. Chặn trong SQL và ở trigger LM021 | `server/crates/store/src/request_review.rs:9` |
+| Người đã chấm không xử lý phúc khảo bài đó | Đạt | như trên |
+| Đổi điểm đã chốt | Đạt. Chỉ qua yêu cầu đã chấp nhận, có dòng `grade_changes`, sau công bố không được giảm | `server/crates/store/src/decide.rs:178` |
+| Hai người cùng xử lý một yêu cầu | Đạt. Khóa ghi danh rồi yêu cầu, người sau nhận 409 | `server/crates/store/src/decide.rs:38` |
+| Khảo sát ẩn danh | Đạt. Câu trả lời không trỏ tới người, dưới 5 người không hiện kết quả, không ghi nhật ký giờ trả lời | `server/crates/store/src/survey.rs:50` |
+
+Đã sửa khi rà: một lần nộp từng nhận được tới 10 GB, nay trần tổng 1 GB.
+
+Rủi ro chấp nhận ở GĐ5:
+- Nội dung bài và thông tin ẩn trong tệp Word, PDF vẫn có thể có tên người nộp. Cần nhắc học viên trước khi nộp.
+- Người xem hai cửa sổ hoặc để video chạy không nhìn vẫn được tính là đã xem.
+- Tệp nộp chưa quét virus. Tài liệu luôn tải về, không mở trong trang.
+- Lớp quá ít người thì khảo sát vẫn có thể đoán được người viết qua nội dung nhận xét.

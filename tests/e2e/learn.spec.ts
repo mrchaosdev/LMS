@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { APP, cookie, signedIn } from "./support/app";
+import { APP, cookie, session, signedIn } from "./support/app";
 import { sql } from "./support/db";
 
 const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
@@ -110,4 +110,55 @@ test("đáp án không có trong dữ liệu gửi xuống, và máy chủ khôn
   const forged = await request.post(`${api}/answers`, { headers, data: { blockId: "hoi", choice: ["a"], correct: true } });
   expect(forged.status()).toBe(422);
   expect((await request.get(api, { headers: cookie("e2e-owner") })).status()).toBe(404);
+});
+
+/** Khóa mẫu có video một phút, phải xem 80%. Người thứ 8 chưa làm gì trong lớp này. */
+const FILM = { enrollment: "47000000-0000-4000-8000-000000000008", lesson: "47200000-0000-4000-8000-000000000001" };
+
+test("xem video dở, mở lại đúng giây, ghi chú còn nguyên", async ({ browser }) => {
+  session("e2e-xem-video", "hoc-vien-8@example.test");
+  const url = `/hoc/${FILM.enrollment}/bai/${FILM.lesson}`;
+  const at = (p: Awaited<ReturnType<typeof signedIn>>) => p.locator("video").evaluate((v) => (v as HTMLVideoElement).currentTime);
+  const saved = () => Number(sql(`select coalesce(max(position_seconds),0) from video_progress where enrollment_id='${FILM.enrollment}'`));
+
+  const page = await signedIn(browser, "e2e-xem-video");
+  await page.goto(url);
+  await page.getByRole("button", { name: "Tắt tiếng" }).click();
+  await page.getByRole("button", { name: "Phát", exact: true }).click();
+  await expect.poll(() => at(page), { timeout: 20_000 }).toBeGreaterThan(6);
+  await page.getByRole("button", { name: "Tạm dừng" }).click();
+  const stopped = await at(page);
+  const note = "Hỏi lại thầy về mã thước TC-07";
+  await page.getByLabel("Ghi chú mới").fill(note);
+  await page.getByRole("button", { name: "Lưu ghi chú" }).click();
+  await expect(page.getByText(note)).toBeVisible();
+  await expect.poll(saved, { timeout: 15_000 }).toBeGreaterThanOrEqual(Math.floor(stopped) - 1);
+  await page.context().close();
+
+  // Máy khác: không còn gì trong trình duyệt.
+  const again = await signedIn(browser, "e2e-xem-video", { viewport: { width: 360, height: 740 } });
+  await again.goto(url);
+  await expect.poll(async () => Math.abs((await at(again)) - stopped), { timeout: 15_000 }).toBeLessThanOrEqual(2);
+  await again.goto("/ghi-chu");
+  const welcome = again.getByRole("dialog").getByRole("button", { name: "Bỏ qua" });
+  await welcome.click();
+  await expect(again.getByText(note)).toBeVisible();
+  await expect(again.getByText(/Video, 00:0\d/)).toBeVisible();
+});
+
+test("tua tới cuối không được tính là đã xem, người khác không đọc được ghi chú", async ({ request }) => {
+  session("e2e-tua-video", "hoc-vien-9@example.test");
+  const base = `${APP}/api/enrollments/47000000-0000-4000-8000-000000000009/lessons/${FILM.lesson}`;
+  const headers = cookie("e2e-tua-video");
+  const jump = await request.put(`${base}/videos/video`, { headers, data: { position: 60, ranges: [[0, 60]] } });
+  expect(jump.status()).toBe(200);
+  expect((await jump.json()).done).toBe(false);
+  expect((await request.post(`${base}/completion`, { headers })).status()).toBe(422);
+  const made = await request.post(`${base}/notes`, { headers, data: { body: "Chỉ mình tôi đọc" } });
+  expect(made.status()).toBe(201);
+  const { id } = await made.json();
+  for (const other of ["e2e-dieu-phoi", "e2e-hoc-vien-1"]) {
+    expect((await request.put(`${APP}/api/notes/${id}`, { headers: cookie(other), data: { body: "sửa" } })).status(), other).toBe(404);
+    expect((await request.get(`${base}/notes`, { headers: cookie(other) })).status(), other).toBe(404);
+  }
 });

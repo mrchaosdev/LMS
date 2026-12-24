@@ -45,6 +45,13 @@ test("điều phối viên dán danh sách 24 người và ghi danh", async ({ b
 test("một học viên học và thi trên màn hình", async ({ browser }) => {
   const page = await signedIn(browser, first.token);
   await page.goto("/hoc");
+  // Lần đầu vào có lời chào; bỏ qua rồi thì mở lại không hiện nữa.
+  await page.getByRole("dialog").getByRole("button", { name: "Bỏ qua" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => sql(`select count(*) from user_preferences p join users u on u.id=p.user_id where u.email='${first.email}' and p.welcomed_at is not null`)).toBe("1");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: /Học tiếp|Bắt đầu|Học bài/ }).first().click();
   await page.waitForURL(/\/bai\//);
   const lesson = page.frameLocator("iframe").frameLocator("iframe");
