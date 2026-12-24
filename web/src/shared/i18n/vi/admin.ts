@@ -12,7 +12,6 @@ export const admin = {
   "admin.status.active": "Đang dùng",
   "admin.status.disabled": "Đã khóa",
   "admin.mfa.on": "Hai lớp: bật",
-  "admin.mfa.off": "Hai lớp: tắt",
   "admin.detail": "Chi tiết tài khoản",
   "admin.detail.pick": "Chọn một tài khoản trong danh sách để xem và đổi.",
   "admin.form.name": "Họ tên",

@@ -4,7 +4,7 @@ import { Loading } from "@/shared/ui/Loading";
 import { NotFound, RouteError } from "./errors";
 import { PublicLayout } from "./PublicLayout";
 import { withLang } from "./withLang";
-import { ExamLayout, WorkLayout } from "./WorkLayout";
+import { ExamLayout, LessonLayout, WorkLayout } from "./WorkLayout";
 
 const page = (path: string, load: () => Promise<ComponentType>): RouteObject => ({
   path,
@@ -32,7 +32,6 @@ const workPages = [
   page("/lop/:id", () => import("@/features/classes/ClassPage").then((m) => m.ClassPage)),
   page("/hoc", () => import("@/features/learning/MyClassesPage").then((m) => m.MyClassesPage)),
   page("/hoc/:enrollmentId", () => import("@/features/learning/EnrollmentPage").then((m) => m.EnrollmentPage)),
-  page("/hoc/:enrollmentId/bai/:lessonId", () => import("@/features/learning/LessonPage").then((m) => m.LessonPage)),
   page("/hoc/:enrollmentId/thi/:examId", () => import("@/features/exam/IntroPage").then((m) => m.IntroPage)),
   page("/chung-chi", () => import("@/features/certificates/CertificateListPage").then((m) => m.CertificateListPage)),
   page("/don", () => import("@/features/orders/OrdersPage").then((m) => m.OrdersPage)),
@@ -53,6 +52,7 @@ export const router = createBrowserRouter([
     children: [
       { Component: PublicLayout, children: publicPages },
       { Component: WorkLayout, children: workPages },
+      { Component: LessonLayout, children: [page("/hoc/:enrollmentId/bai/:lessonId", () => import("@/features/learning/LessonPage").then((m) => m.LessonPage))] },
       { Component: ExamLayout, children: [page("/thi/:attemptId", () => import("@/features/exam/ExamPage").then((m) => m.ExamPage))] },
     ],
   },

@@ -17,6 +17,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         secret_key: parse_key(&required("LMS_SECRET_KEY")?).ok_or("LMS_SECRET_KEY phải là 64 ký tự hex")?,
         mail_dir: PathBuf::from(required("LMS_MAIL_DIR")?),
         trust_proxy: env::var("LMS_TRUST_PROXY").is_ok_and(|v| v == "1"),
+        require_mfa: env::var("LMS_REQUIRE_MFA").is_ok_and(|v| v == "1"),
     };
     if config.app_origin == config.content_origin {
         return Err("LMS_CONTENT_ORIGIN phải khác LMS_APP_ORIGIN".into());

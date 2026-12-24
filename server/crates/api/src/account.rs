@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    Problem,
+    AppState, Problem,
     auth::{Next, PendingUser, cookie_hash, set_cookie, token_hash},
     crypto, limit,
     limit::{ClientIp, Rule},
@@ -35,21 +35,22 @@ pub async fn me_body(pool: &PgPool, user_id: Uuid, next: Next) -> Result<Json<Va
 }
 
 pub async fn login(
-    State(pool): State<PgPool>,
+    State(state): State<AppState>,
     ip: ClientIp,
     headers: HeaderMap,
     body: Result<Json<LoginInput>, JsonRejection>,
 ) -> Result<impl IntoResponse, Problem> {
+    let pool = &state.pool;
     let Json(input) = body.map_err(|_| Problem::invalid())?;
     let email = input.email.trim();
     if email.chars().count() > 254 || email.contains('\0') || input.password.chars().count() > 128 {
         return Err(Problem::invalid());
     }
     let ip = ip.key();
-    limit::take(&pool, LOGIN_IP, &ip).await?;
-    limit::take(&pool, LOGIN_EMAIL, email).await?;
+    limit::take(pool, LOGIN_IP, &ip).await?;
+    limit::take(pool, LOGIN_EMAIL, email).await?;
 
-    let found = account::credentials(&pool, email).await?;
+    let found = account::credentials(pool, email).await?;
     let hash = found.as_ref().and_then(|c| c.password_hash.clone());
     let correct = crypto::verify_password(input.password, hash).await?;
     let Some((user, hash)) = found
@@ -62,15 +63,15 @@ pub async fn login(
     let new_hash = token_hash(&token);
     let previous = cookie_hash(&headers);
     let previous = previous.as_ref().map(|h| &h[..]);
-    if !session::create_for_password(&pool, user, &hash, &new_hash, previous).await? {
+    if !session::create_for_password(pool, user, &hash, &new_hash, previous).await? {
         return Err(Problem::bad_credentials());
     }
-    limit::refund(&pool, LOGIN_IP, &ip).await?;
-    limit::refund(&pool, LOGIN_EMAIL, email).await?;
+    limit::refund(pool, LOGIN_IP, &ip).await?;
+    limit::refund(pool, LOGIN_EMAIL, email).await?;
 
-    let created = session::find(&pool, &new_hash).await?.ok_or_else(Problem::bad_credentials)?;
-    let next = Next::of(created.mfa_verified, created.mfa_enabled, created.privileged);
-    let me = me_body(&pool, user, next).await?;
+    let created = session::find(pool, &new_hash).await?.ok_or_else(Problem::bad_credentials)?;
+    let next = Next::of(state.config.require_mfa, &created);
+    let me = me_body(pool, user, next).await?;
     Ok(([(header::SET_COOKIE, set_cookie(&token))], me))
 }
 

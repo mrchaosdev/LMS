@@ -115,3 +115,17 @@ export function ExamLayout() {
     </RequireSession>
   );
 }
+
+/** Học bài: bài học chiếm trọn màn hình dưới một dải tên mỏng. */
+export function LessonLayout() {
+  useLang();
+  return (
+    <RequireSession>
+      {() => (
+        <main id="main" className="flex min-h-dvh flex-col bg-surface">
+          <Outlet />
+        </main>
+      )}
+    </RequireSession>
+  );
+}

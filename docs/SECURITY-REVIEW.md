@@ -47,6 +47,7 @@ Rủi ro chấp nhận ở GĐ0:
 | Việc nền hỏng không lộ nội dung thư, token | Đạt. Chỉ tra ra người nhận | `server/crates/store/src/console.rs:97` |
 
 Rủi ro chấp nhận ở GĐ1:
+- **Xác thực hai lớp đang tắt mặc định** theo yêu cầu của người dùng (25/12/2026), làm bảo mật sau khi xong chức năng. Phải đặt `LMS_REQUIRE_MFA=1` trước khi chạy thật.
 - Link bài SCORM đã ký còn chạy tối đa 4 giờ sau khi tài khoản bị khóa. Kết quả gửi về thì bị chặn ngay.
 - Sau proxy phải bật `trust_proxy`, nếu không mọi khách dùng chung một hạn mức theo IP.
 - Chủ khóa và giảng viên chưa bắt buộc hai lớp.

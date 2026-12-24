@@ -67,6 +67,11 @@ async fn admin() -> Result<PgConnection, sqlx::Error> {
 
 impl TestApp {
     pub async fn new() -> Self {
+        Self::with_mfa(true).await
+    }
+
+    /// `required` là cấu hình bắt mã 6 số khi đăng nhập.
+    pub async fn with_mfa(required: bool) -> Self {
         let name = format!("lms_test_{}", Uuid::new_v4().simple());
         let mut admin = admin().await.expect("kết nối PostgreSQL bằng biến PG*");
         sqlx::raw_sql(AssertSqlSafe(format!("create database {name}")))
@@ -89,6 +94,7 @@ impl TestApp {
             secret_key: [9; 32],
             mail_dir: database.dir.join("mail"),
             trust_proxy: false,
+            require_mfa: required,
         };
         std::fs::create_dir_all(&config.storage_dir).expect("thư mục lưu tạm");
         std::fs::create_dir_all(&config.player_dir).expect("thư mục trình chạy tạm");

@@ -16,12 +16,18 @@
   "results": {
     "1-access": "ĐẠT",
     "1-class": "HỎNG",
-    "1-a11y": "HỎNG",
-    "1-api": "HỎNG",
+    "1-a11y": "ĐẠT",
+    "1-api": "ĐẠT",
     "1-catalog": "ĐẠT"
   },
   "retested": [],
   "finished": [
     "GD0"
+  ],
+  "history": [
+    {
+      "at": "2026-12-24T17:53:28.007Z",
+      "why": "theo ủy quyền chạy đêm: kịch bản đọc danh sách buổi trước khi trang tải; người dùng yêu cầu tắt xác thực hai lớp"
+    }
   ]
 }

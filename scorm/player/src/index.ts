@@ -57,7 +57,14 @@ export function mountScorm(options: MountOptions): { destroy(): void } {
     onStatus,
   );
   api.on("LMSSetValue.cmi.*", () => saver.touch());
-  api.on("LMSCommit", () => saver.touch());
+  const closing = () => ["completed", "passed", "failed"].includes(api.cmi.core.lesson_status);
+  let closed = closing();
+  api.on("LMSCommit", () => {
+    saver.touch();
+    // Vừa học xong thì lưu ngay, không chờ tới lượt gom.
+    if (closing() && !closed) saver.flush();
+    closed = closing();
+  });
   api.on("LMSFinish", () => {
     saver.touch();
     saver.flush();

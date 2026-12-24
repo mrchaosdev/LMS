@@ -95,8 +95,8 @@ test("hai mươi ba người còn lại học và thi", async ({ request }) => {
 test("giảng viên điểm danh, ghi thực hành và hồ sơ", async ({ browser }) => {
   const page = await signedIn(browser, "e2e-giang-vien");
   await page.goto(`/lop/${CLASS}?tab=diem-danh`);
+  await expect(page.getByLabel("Buổi học").locator("option")).toHaveCount(3);
   const options = await page.getByLabel("Buổi học").locator("option").evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
-  expect(options).toHaveLength(3);
   for (const [i, id] of options.entries()) {
     await page.getByLabel("Buổi học").selectOption(id);
     if (i === 1) await page.getByRole("group", { name: PEOPLE[ABSENT - 1]!.name }).getByRole("button", { name: "Vắng" }).click();

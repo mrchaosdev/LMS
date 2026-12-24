@@ -39,7 +39,7 @@ export function UsersPage() {
       cell: (u) => (
         <span className="inline-flex flex-wrap items-center gap-2">
           <StatusTag tone={u.disabled ? "bad" : "ok"}>{u.disabled ? t("admin.status.disabled") : t("admin.status.active")}</StatusTag>
-          <span>{u.mfaEnabled ? t("admin.mfa.on") : t("admin.mfa.off")}</span>
+          {u.mfaEnabled && <span>{t("admin.mfa.on")}</span>}
         </span>
       ),
     },

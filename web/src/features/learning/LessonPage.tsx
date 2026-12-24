@@ -1,5 +1,6 @@
 import { mountScorm, type PlayerStatus, type ScormState } from "@lms/scorm-player";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { t } from "@/shared/i18n";
@@ -7,7 +8,6 @@ import { api, errorText } from "@/shared/lib/api";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Loading } from "@/shared/ui/Loading";
-import { Meter } from "@/shared/ui/Meter";
 import { PageBody } from "@/shared/ui/PageBand";
 import { lessonDone, orderedLessons } from "./next";
 import { enrollmentKey, useEnrollment } from "./queries";
@@ -57,13 +57,13 @@ function Player({ enrollmentId, lessonId, title }: { enrollmentId: string; lesso
   const bad = status === "retrying" || status === "elsewhere";
   const text = { loading: "lesson.loading", ready: "lesson.resume", saving: "lesson.saving", saved: "lesson.saved", retrying: "lesson.retrying", elsewhere: "lesson.elsewhere" } as const;
   return (
-    <div className="grid gap-2">
+    <div className="flex min-h-0 flex-1 flex-col">
       {problem && (
-        <p role="alert" className="font-semibold text-bad">
+        <p role="alert" className="px-4 py-2 font-semibold text-bad">
           {t("lesson.failed")} {problem}
         </p>
       )}
-      <div role="status" className={`flex flex-wrap items-center gap-3 ${bad ? "border-l-8 border-signal bg-paper p-3 font-semibold" : "text-table text-muted"}`}>
+      <div role="status" className={`flex flex-wrap items-center gap-3 px-4 ${bad ? "border-l-8 border-signal bg-paper py-3 font-semibold" : "py-1 text-table text-muted"}`}>
         <p>{t(text[status])}</p>
         {status === "elsewhere" && (
           <Button
@@ -76,7 +76,7 @@ function Player({ enrollmentId, lessonId, title }: { enrollmentId: string; lesso
           </Button>
         )}
       </div>
-      <iframe key={round} ref={frame} title={t("lesson.frame", { title })} className="h-[70dvh] min-h-96 w-full border border-control bg-paper" />
+      <iframe key={round} ref={frame} title={t("lesson.frame", { title })} className="min-h-96 w-full flex-1 border-t border-line bg-paper" />
     </div>
   );
 }
@@ -108,33 +108,29 @@ export function LessonPage() {
 
   return (
     <>
-      <div className="border-b-6 border-signal bg-brand text-paper">
-        <div className="mx-auto grid max-w-[1328px] grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
-          <Link to={home} className="inline-flex min-h-11 items-center justify-self-start underline underline-offset-4">
-            {t("lesson.back")}
-          </Link>
-          <h1 className="text-section font-bold break-words">{lesson.title}</h1>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b-4 border-signal bg-brand px-4 py-2 text-paper">
+        <Link to={home} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline max-sm:mr-auto">
+          <ArrowLeft className="size-5" aria-hidden="true" />
+          {t("lesson.back")}
+        </Link>
+        <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
+          <h1 className="font-bold break-words">{lesson.title}</h1>
           <p className="text-table">
             {t("lesson.position", { n: index + 1, total: lessons.length })}. {t("enr.lessonsDone", { done, total: lessons.length })}
           </p>
-          <Meter value={done} max={lessons.length} onBrand />
         </div>
-      </div>
-      <PageBody>
-        <Player key={lesson.id} enrollmentId={enrollmentId} lessonId={lesson.id} title={lesson.title} />
-        <nav className="flex flex-wrap justify-between gap-3">
-          {prev ? (
-            <Link to={`${home}/bai/${prev.id}`} className={buttonClass()}>
+        <nav aria-label={t("lesson.nav")} className="flex items-center gap-3">
+          {prev && (
+            <Link to={`${home}/bai/${prev.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
               {t("lesson.prev")}
             </Link>
-          ) : (
-            <span />
           )}
-          <Link to={next ? `${home}/bai/${next.id}` : home} className={buttonClass(lessonDone(lesson) ? "cta" : "quiet")}>
+          <Link to={next ? `${home}/bai/${next.id}` : home} className={lessonDone(lesson) ? buttonClass("cta", "max-sm:px-3") : "inline-flex min-h-11 items-center underline underline-offset-4"}>
             {next ? t("lesson.next") : t("lesson.finish")}
           </Link>
         </nav>
-      </PageBody>
+      </header>
+      <Player key={lesson.id} enrollmentId={enrollmentId} lessonId={lesson.id} title={lesson.title} />
     </>
   );
 }

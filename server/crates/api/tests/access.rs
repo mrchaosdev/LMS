@@ -178,6 +178,24 @@ async fn privileged_user_must_enrol_then_use_each_code_once() {
 }
 
 #[tokio::test]
+async fn password_is_enough_when_mfa_is_switched_off() {
+    let app = TestApp::with_mfa(false).await;
+    let user = app.user().await;
+    grant(&app, user.id, "admin").await;
+    let email = set_password(&app, user.id).await;
+    // Người đã bật mã 6 số từ trước cũng vào thẳng.
+    sqlx::query("update users set mfa_enabled_at = now(), mfa_secret_encrypted = '\\x00' where id = $1")
+        .bind(user.id)
+        .execute(&app.pool)
+        .await
+        .expect("bật hai lớp");
+    let (status, cookie, me) = login(&app, &email, PASSWORD).await;
+    assert_eq!((status, me["next"].as_str()), (StatusCode::OK, Some("done")));
+    assert_eq!(get(&app, &cookie.expect("cookie"), "/api/admin/users").await.0, StatusCode::OK);
+    assert_eq!(login(&app, &email, "sai mật khẩu").await.0, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn enabled_mfa_blocks_other_apis_and_guessing_is_limited() {
     let app = TestApp::new().await;
     let user: TestUser = app.user().await;

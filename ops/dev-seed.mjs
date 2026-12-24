@@ -1,10 +1,10 @@
 // Dựng lại database dev và nạp lớp mẫu. Chỉ dùng trên máy phát triển.
 // 1) node ops/dev-seed.mjs reset     tạo lại database trong DATABASE_URL, tên phải kết thúc bằng _dev
 // 2) chạy API
-// 3) node ops/dev-seed.mjs accounts  nhập gói SCORM, nạp lớp, đặt mật khẩu ngẫu nhiên, ghi vào .dev-login (không commit)
+// 3) node ops/dev-seed.mjs accounts  nhập gói SCORM, nạp lớp, đặt mật khẩu ngẫu nhiên hoặc giữ mật khẩu cũ, ghi vào .dev-login (không commit)
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { zip, zipFolder } from "../tests/e2e/support/zip.mjs";
 
@@ -30,7 +30,9 @@ if (process.argv[2] === "reset") {
   for (const f of ["class.sql", "catalog.sql", "orders.sql"]) if (existsSync(join(root, "tests/fixtures", f))) psql(name, ["-v", `pkg=${id}`, "-f", `tests/fixtures/${f}`]);
   // Phiên có token đoán được chỉ dành cho test tự động.
   psql(name, ["-c", "delete from sessions"]);
-  const password = randomBytes(9).toString("base64url") + "-dev";
+  // Nạp lại thì giữ mật khẩu cũ.
+  const login = join(root, ".dev-login");
+  const password = (existsSync(login) && /: (\S+-dev)$/m.exec(readFileSync(login, "utf8"))?.[1]) || randomBytes(9).toString("base64url") + "-dev";
   const people = ["dieu-phoi", "giang-vien", "quan-tri", "hoc-vien-1", "hoc-vien-2"].map((p) => `${p}@example.test`);
   for (const email of people) {
     const token = randomBytes(32).toString("base64url");
@@ -39,6 +41,6 @@ if (process.argv[2] === "reset") {
     const r = await fetch(`${base}/auth/password/reset`, { method: "POST", headers: { Origin: headers.Origin, "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });
     if (!r.ok) throw new Error(`đặt mật khẩu ${email}: ${r.status}`);
   }
-  writeFileSync(join(root, ".dev-login"), `Mật khẩu chung cho bản dev: ${password}\n${people.join("\n")}\nĐiều phối và quản trị phải quét mã QR ở lần đăng nhập đầu.\n`);
+  writeFileSync(login, `Mật khẩu chung cho bản dev: ${password}\n${people.join("\n")}\n`);
   console.log("Đã ghi .dev-login");
 } else throw new Error("dùng: reset | accounts");

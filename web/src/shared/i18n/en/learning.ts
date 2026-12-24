@@ -45,6 +45,7 @@ export const learning: Record<keyof typeof vi, string> = {
   "enr.lastWaiting": "Submitted, written answers waiting to be graded",
   "lesson.position": "Lesson {n} of {total}",
   "lesson.back": "Back to the class",
+  "lesson.nav": "Change lesson",
   "lesson.prev": "Previous lesson",
   "lesson.next": "Next lesson",
   "lesson.finish": "Last lesson, see requirements",

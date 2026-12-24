@@ -46,6 +46,7 @@ export const learning = {
 
   "lesson.position": "Bài {n} trong {total}",
   "lesson.back": "Về lớp học",
+  "lesson.nav": "Chuyển bài",
   "lesson.prev": "Bài trước",
   "lesson.next": "Bài tiếp theo",
   "lesson.finish": "Hết bài, xem điều kiện",

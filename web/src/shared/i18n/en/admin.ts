@@ -14,7 +14,6 @@ export const admin: Record<keyof typeof vi, string> = {
   "admin.status.active": "Active",
   "admin.status.disabled": "Disabled",
   "admin.mfa.on": "Two-step: on",
-  "admin.mfa.off": "Two-step: off",
   "admin.detail": "Account details",
   "admin.detail.pick": "Pick an account in the list to view and change it.",
   "admin.form.name": "Full name",

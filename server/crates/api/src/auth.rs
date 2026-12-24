@@ -1,13 +1,13 @@
 //! Phiên từ cookie. `CurrentUser` đã đủ bước xác thực; `PendingUser` còn có thể thiếu mã 6 số.
 use axum::{
-    extract::{FromRef, FromRequestParts},
+    extract::FromRequestParts,
     http::{HeaderMap, header, request::Parts},
 };
-use lms_store::{PgPool, account, session};
+use lms_store::{account, session};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::Problem;
+use crate::{AppState, Problem};
 
 const COOKIE: &str = "__Host-lms";
 
@@ -32,8 +32,9 @@ pub enum Next {
 }
 
 impl Next {
-    pub fn of(verified: bool, enabled: bool, privileged: bool) -> Self {
-        match (verified, enabled, privileged) {
+    /// `required` là cấu hình `require_mfa`: tắt thì mật khẩu là đủ, kể cả người đã bật mã 6 số.
+    pub fn of(required: bool, session: &session::Session) -> Self {
+        match (session.mfa_verified || !required, session.mfa_enabled, session.privileged) {
             (false, true, _) => Self::Mfa,
             (false, false, true) => Self::MfaSetup,
             _ => Self::Done,
@@ -64,35 +65,29 @@ pub fn set_cookie(token: &str) -> String {
     format!("{COOKIE}={token}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Lax")
 }
 
-impl<S> FromRequestParts<S> for PendingUser
-where
-    PgPool: FromRef<S>,
-    S: Send + Sync,
+impl FromRequestParts<AppState> for PendingUser
 {
     type Rejection = Problem;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Problem> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Problem> {
         let hash = cookie_hash(&parts.headers).ok_or_else(Problem::unauthenticated)?;
-        let found = session::find(&PgPool::from_ref(state), &hash)
+        let found = session::find(&state.pool, &hash)
             .await?
             .ok_or_else(Problem::unauthenticated)?;
         Ok(Self {
             id: found.user_id,
             token_hash: hash,
-            next: Next::of(found.mfa_verified, found.mfa_enabled, found.privileged),
+            next: Next::of(state.config.require_mfa, &found),
             mfa_enabled: found.mfa_enabled,
         })
     }
 }
 
-impl<S> FromRequestParts<S> for CurrentUser
-where
-    PgPool: FromRef<S>,
-    S: Send + Sync,
+impl FromRequestParts<AppState> for CurrentUser
 {
     type Rejection = Problem;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Problem> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Problem> {
         let user = PendingUser::from_request_parts(parts, state).await?;
         if user.next != Next::Done {
             return Err(Problem::mfa_required());
@@ -101,16 +96,13 @@ where
     }
 }
 
-impl<S> FromRequestParts<S> for Admin
-where
-    PgPool: FromRef<S>,
-    S: Send + Sync,
+impl FromRequestParts<AppState> for Admin
 {
     type Rejection = Problem;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Problem> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Problem> {
         let CurrentUser(id) = CurrentUser::from_request_parts(parts, state).await?;
-        if !account::is_admin(&PgPool::from_ref(state), id).await? {
+        if !account::is_admin(&state.pool, id).await? {
             return Err(lms_store::StoreError::NotFound.into());
         }
         Ok(Self(id))

@@ -51,6 +51,8 @@ pub struct AppConfig {
     pub mail_dir: PathBuf,
     /// Chỉ bật khi đứng sau proxy của mình: khi đó đọc `X-Forwarded-For`.
     pub trust_proxy: bool,
+    /// Bắt mã 6 số khi đăng nhập. Đang tắt mặc định; phải bật trước khi chạy thật.
+    pub require_mfa: bool,
 }
 
 #[derive(Clone)]
