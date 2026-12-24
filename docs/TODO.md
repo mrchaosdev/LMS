@@ -112,3 +112,6 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Hợp đồng GĐ6 phải thêm: công bố kết quả "chưa đạt" (hiện người trượt bị giữ lại, không có quyết định cuối), `courseId` trong ghi chú để lọc theo khóa, 200 cho addToWaitlist khi đã chờ, chấm lại được câu bỏ trống khi phúc khảo.
 - Điểm do người chấm vẫn giấu tới khi công bố (luật GĐ1, có test giữ). Web nói rõ "Đã chấm, điểm hiện khi lớp công bố" thay vì hiện 0 điểm.
 - Hợp đồng GĐ6 thêm nữa: buổi vắng trong `MyEnrollmentDetail`, để nút xin học bù chỉ hiện ở buổi vắng. Thanh điều hướng quản trị đã 13 mục, phải gom nhóm trước khi thêm.
+- Gói 6.1 xong: 83 thao tác mới, migration 0008. Trang cá nhân ở `/me/public-profile` vì `/me/profile` đã là sửa họ tên. Trang riêng tư mặc định; bảng toàn hệ thống mặc định hiện biệt danh, không hiện tên thật.
+- Chuỗi ngày có 2 ngày nghỉ tự giữ mỗi tháng; đội trong thử thách tính điểm trung bình mỗi người; không có API cộng điểm bằng tay, kể cả quản trị.
+- "Chưa đạt" chỉ công bố khi lớp đã kết thúc và người đó hết đường: không còn bài chờ chấm, không còn yêu cầu mở.

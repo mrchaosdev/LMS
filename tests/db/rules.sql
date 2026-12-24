@@ -172,5 +172,45 @@ end $$;
 select pg_temp.must_fail($$insert into accommodations(enrollment_id,extra_percent,reason,approved_by) values ('00000000-0000-0000-0000-000000000501',25,'Cần thêm giờ để đọc đề','00000000-0000-0000-0000-000000000002')$$,'LM021');
 insert into certificates(public_code,enrollment_id,issued_by,holder_name) values ('bbbbbbbbbbbbbbbbbbbbbbbb','00000000-0000-0000-0000-000000000501','00000000-0000-0000-0000-000000000003','Tên Đã Sửa');
 do $$ begin if (select holder_name from certificates where public_code='bbbbbbbbbbbbbbbbbbbbbbbb') <> 'Tên Đã Sửa' then raise exception 'Cấp lại bị ghi đè tên'; end if; end $$;
+-- GĐ6: sổ điểm, thử thách, nội dung, kiểm duyệt. Người 02 là học viên của ghi danh 501.
+do $$ declare u uuid := '00000000-0000-0000-0000-000000000002'; got int; begin
+  if not exists (select 1 from profiles where user_id = u) then raise exception 'Người mới không có trang cá nhân'; end if;
+  got := award_points(u, 'course_passed', 'course:x'); if got <> 100 then raise exception 'Cộng sai: %', got; end if;
+  got := award_points(u, 'course_passed', 'course:x'); if got <> 0 then raise exception 'Cộng trùng: %', got; end if;
+  for i in 1..4 loop perform award_points(u, 'scorm_done', 'scorm:' || i); end loop;
+  got := award_points(u, 'answer_accepted', 'a1') + award_points(u, 'answer_accepted', 'a2') + award_points(u, 'answer_accepted', 'a3')
+       + award_points(u, 'answer_accepted', 'a4') + award_points(u, 'answer_accepted', 'a5');
+  if got <> 60 then raise exception 'Vượt trần ngày: %', got; end if;
+  if (select (total, level) from point_totals where user_id = u) is distinct from (180, 2) then raise exception 'Sai tổng hoặc cấp'; end if;
+  got := reverse_points(u, 'course_passed', 'course:x', 'thu hồi'); if got <> -100 then raise exception 'Thu hồi sai: %', got; end if;
+  if reverse_points(u, 'course_passed', 'course:x', 'thu hồi') <> 0 then raise exception 'Thu hồi hai lần'; end if;
+  if (select (total, level) from point_totals where user_id = u) is distinct from (80, 2) then raise exception 'Trừ điểm làm tụt cấp hoặc sai tổng'; end if;
+  if award_points(u, 'course_passed', 'course:x') <> 0 then raise exception 'Thu hồi rồi cộng lại được'; end if;
+end $$;
+select pg_temp.must_fail($$update point_entries set points=999$$,'LM001');
+select pg_temp.must_fail($$delete from point_entries$$,'LM001');
+select pg_temp.must_fail($$insert into point_entries(user_id,rule,source,points,reverses) select user_id,rule,source,-1,id from point_entries where source='a1'$$,'LM024');
+insert into challenges(id,title,starts_at,ends_at,created_by) values ('00000000-0000-0000-0000-000000000601','Đang chạy',now()-interval '1 day',now()+interval '1 day','00000000-0000-0000-0000-000000000003'),('00000000-0000-0000-0000-000000000602','Đã hết',now()-interval '2 days',now()-interval '1 day','00000000-0000-0000-0000-000000000003');
+insert into challenge_members(challenge_id,user_id) values ('00000000-0000-0000-0000-000000000601','00000000-0000-0000-0000-000000000002');
+select pg_temp.must_fail($$insert into challenge_members(challenge_id,user_id) values ('00000000-0000-0000-0000-000000000602','00000000-0000-0000-0000-000000000002')$$,'LM025');
+insert into threads(id,kind,class_id,author_id,title,body) select '00000000-0000-0000-0000-000000000611','question',class_id,user_id,'Câu hỏi mẫu','Nội dung' from enrollments where id='00000000-0000-0000-0000-000000000501';
+insert into threads(id,kind,author_id,title,body,state) values ('00000000-0000-0000-0000-000000000612','article','00000000-0000-0000-0000-000000000002','Bài viết mẫu','Nội dung','pending');
+select pg_temp.must_fail($$insert into threads(kind,class_id,lesson_id,author_id,title,body) select 'question',e.class_id,l.id,e.user_id,'Sai bài','x' from enrollments e, lessons l join course_versions v on v.id=l.version_id where e.id='00000000-0000-0000-0000-000000000501' and l.version_id <> (select version_id from classes where id=e.class_id) limit 1$$,'LM027');
+insert into replies(id,thread_id,author_id,body) values ('00000000-0000-0000-0000-000000000621','00000000-0000-0000-0000-000000000611','00000000-0000-0000-0000-000000000003','Trả lời'),('00000000-0000-0000-0000-000000000622','00000000-0000-0000-0000-000000000612','00000000-0000-0000-0000-000000000003','Ở bài khác');
+insert into replies(id,thread_id,parent_id,author_id,body) values ('00000000-0000-0000-0000-000000000623','00000000-0000-0000-0000-000000000611','00000000-0000-0000-0000-000000000621','00000000-0000-0000-0000-000000000002','Cảm ơn');
+select pg_temp.must_fail($$insert into replies(thread_id,parent_id,author_id,body) values ('00000000-0000-0000-0000-000000000611','00000000-0000-0000-0000-000000000623','00000000-0000-0000-0000-000000000002','Tầng ba')$$,'LM027');
+select pg_temp.must_fail($$update threads set accepted_reply_id='00000000-0000-0000-0000-000000000622' where id='00000000-0000-0000-0000-000000000611'$$,'23503');
+update threads set body='Đã sửa', edited_at=now() where id='00000000-0000-0000-0000-000000000611';
+do $$ begin if (select body from content_revisions where thread_id='00000000-0000-0000-0000-000000000611') <> 'Nội dung' then raise exception 'Mất bản cũ'; end if; end $$;
+insert into reactions(user_id,reply_id,kind) values ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000621','like');
+select pg_temp.must_fail($$insert into reactions(user_id,reply_id,kind) values ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000621','thanks')$$,'23505');
+select pg_temp.must_fail($$insert into course_reviews(course_id,enrollment_id,author_id,stars) select v.course_id,e.id,'00000000-0000-0000-0000-000000000001',5 from enrollments e join classes c on c.id=e.class_id join course_versions v on v.id=c.version_id where e.id='00000000-0000-0000-0000-000000000501'$$,'LM027');
+select pg_temp.must_fail($$insert into moderation_actions(kind,user_id,muted_until,reason,actor_id) values ('mute','00000000-0000-0000-0000-000000000003',now()+interval '1 day','Tự khóa mình','00000000-0000-0000-0000-000000000003')$$,'23514');
+insert into moderation_actions(id,kind,user_id,muted_until,reason,actor_id) values ('00000000-0000-0000-0000-000000000631','mute','00000000-0000-0000-0000-000000000002',now()+interval '1 day','Đăng quảng cáo','00000000-0000-0000-0000-000000000003');
+update profiles set muted_until=now()+interval '1 day' where user_id='00000000-0000-0000-0000-000000000002';
+select pg_temp.must_fail($$insert into replies(thread_id,author_id,body) values ('00000000-0000-0000-0000-000000000611','00000000-0000-0000-0000-000000000002','Vẫn đăng')$$,'LM026');
+update threads set state='hidden' where id='00000000-0000-0000-0000-000000000611';
+insert into moderation_appeals(id,action_id,body) values ('00000000-0000-0000-0000-000000000632','00000000-0000-0000-0000-000000000631','Tôi không đăng quảng cáo');
+select pg_temp.must_fail($$update moderation_appeals set state='rejected',response='không',handled_at=now(),handled_by='00000000-0000-0000-0000-000000000003' where id='00000000-0000-0000-0000-000000000632'$$,'LM021');
 rollback;
 \echo LUAT_DATABASE_DAT
