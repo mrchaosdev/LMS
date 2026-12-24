@@ -1,12 +1,12 @@
 //! Kiểm toàn bộ gói trước khi bất kỳ byte nào được ghi vào kho.
 
 use crate::{FileEntry, Limits, Package, Rejection, manifest, paths};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 use zip::{CompressionMethod, ZipArchive};
 
 const MANIFEST: &str = "imsmanifest.xml";
-const CENTRAL_HEADER: [u8; 4] = *b"PK\x01\x02";
 
 /// Kiểm gói. Giải nén mọi tệp vào hư không để đếm byte thật và kiểm CRC.
 pub fn inspect(mut reader: impl Read + Seek, limits: &Limits) -> Result<Package, Rejection> {
@@ -18,27 +18,21 @@ pub fn inspect(mut reader: impl Read + Seek, limits: &Limits) -> Result<Package,
     }
     reader.rewind().map_err(|_| Rejection::NotZip)?;
 
-    let (dir_start, unique) = {
-        let mut zip = ZipArchive::new(&mut reader).map_err(|_| Rejection::NotZip)?;
-        if zip.len() > limits.max_files.saturating_mul(2) {
-            return Err(Rejection::TooManyFiles);
-        }
-        // Hai mục dùng chung dữ liệu nén là dấu hiệu bom zip.
-        if zip
-            .has_overlapping_files()
-            .map_err(|_| Rejection::Corrupt)?
-        {
-            return Err(Rejection::Corrupt);
-        }
-        (zip.central_directory_start(), zip.len())
-    };
-    // Thư viện zip gộp các mục cùng tên, nên phải tự đếm bản ghi trong thư mục trung tâm.
-    if count_records(&mut reader, dir_start, unique)? != unique {
+    let mut zip = ZipArchive::new(&mut reader).map_err(|_| Rejection::NotZip)?;
+    // Thư viện zip gộp các mục cùng tên, nên phải hỏi riêng.
+    if zip.has_duplicate_names() {
         return Err(Rejection::DuplicateName);
     }
-    reader.rewind().map_err(|_| Rejection::NotZip)?;
-
-    let mut zip = ZipArchive::new(&mut reader).map_err(|_| Rejection::NotZip)?;
+    if zip.len() > limits.max_files.saturating_mul(2) {
+        return Err(Rejection::TooManyFiles);
+    }
+    // Hai mục dùng chung dữ liệu nén là dấu hiệu bom zip.
+    if zip
+        .has_overlapping_files()
+        .map_err(|_| Rejection::Corrupt)?
+    {
+        return Err(Rejection::Corrupt);
+    }
     let (mut files, compressed) = list(&mut zip, limits)?;
     let manifest_index = files
         .iter()
@@ -115,7 +109,12 @@ fn list<R: Read + Seek>(
         {
             return Err(Rejection::Symlink);
         }
-        let name = std::str::from_utf8(entry.name_raw()).unwrap_or(entry.name());
+        // Tên không phải UTF-8 được đọc theo bảng mã zip cũ.
+        let name = match std::str::from_utf8(entry.name_raw()) {
+            Ok(name) => Cow::Borrowed(name),
+            Err(_) => entry.name().map_err(|_| Rejection::UnsafeName)?,
+        };
+        let name = name.as_ref();
         let is_dir = name.ends_with('/');
         let path = name.strip_suffix('/').unwrap_or(name);
         paths::check_entry_name(path)?;
@@ -173,31 +172,6 @@ fn check_ratio(unpacked: u64, packed: u64, limits: &Limits) -> Result<(), Reject
         return Err(Rejection::RatioTooHigh);
     }
     Ok(())
-}
-
-/// Đếm bản ghi thư mục trung tâm, dừng ngay khi vượt `unique`.
-fn count_records(
-    reader: &mut (impl Read + Seek),
-    start: u64,
-    unique: usize,
-) -> Result<usize, Rejection> {
-    let corrupt = |_| Rejection::Corrupt;
-    reader.seek(SeekFrom::Start(start)).map_err(corrupt)?;
-    let mut count = 0;
-    let mut header = [0u8; 46];
-    while count <= unique {
-        if reader.read_exact(&mut header).is_err() || !header.starts_with(&CENTRAL_HEADER) {
-            break;
-        }
-        count += 1;
-        // Độ dài tên, trường phụ và chú thích nằm ở byte 28..34.
-        let skip: i64 = [28, 30, 32]
-            .into_iter()
-            .map(|at| i64::from(u16::from_le_bytes([header[at], header[at + 1]])))
-            .sum();
-        reader.seek(SeekFrom::Current(skip)).map_err(corrupt)?;
-    }
-    Ok(count)
 }
 
 /// Nối thuộc tính `parameters` của `item` vào trang chạy theo quy tắc SCORM.

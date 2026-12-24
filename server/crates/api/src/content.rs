@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use lms_integrations::storage::Storage;
 use sha2::Sha256;
 use time::OffsetDateTime;

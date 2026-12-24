@@ -1,7 +1,7 @@
 //! Đọc `imsmanifest.xml`. Không cho phép DTD; chỉ nhận thực thể định sẵn và tham chiếu ký tự.
 
 use crate::Rejection;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 use quick_xml::escape::resolve_xml_entity;
 use quick_xml::events::{BytesStart, Event};
 
@@ -39,13 +39,13 @@ struct State {
 
 impl State {
     fn start(&mut self, element: &BytesStart<'_>) -> Result<(), Rejection> {
-        let name = String::from_utf8_lossy(element.local_name().as_ref()).into_owned();
+        let name = AsRef::<str>::as_ref(&element.local_name()).to_owned();
         let mut attributes = Vec::new();
         for attribute in element.attributes() {
             let attribute = attribute.map_err(|_| Rejection::BadManifest)?;
-            let key = String::from_utf8_lossy(attribute.key.local_name().as_ref()).into_owned();
+            let key = AsRef::<str>::as_ref(&attribute.key.local_name()).to_owned();
             let value = attribute
-                .unescape_value()
+                .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|_| Rejection::BadManifest)?;
             attributes.push((key, value.into_owned()));
         }
@@ -180,14 +180,13 @@ pub(crate) fn parse(xml: &[u8]) -> Result<Manifest, Rejection> {
             Event::End(_) => {
                 state.stack.pop();
             }
-            Event::Text(e) => state.text(&e.decode().map_err(|_| Rejection::BadManifest)?),
-            Event::CData(e) => state.text(&e.decode().map_err(|_| Rejection::BadManifest)?),
+            Event::Text(e) => state.text(&e),
+            Event::CData(e) => state.text(&e),
             Event::GeneralRef(e) => {
                 if let Some(c) = e.resolve_char_ref().map_err(|_| Rejection::BadManifest)? {
                     state.text(c.encode_utf8(&mut [0; 4]));
                 } else {
-                    let name = e.decode().map_err(|_| Rejection::BadManifest)?;
-                    state.text(resolve_xml_entity(&name).ok_or(Rejection::BadManifest)?);
+                    state.text(resolve_xml_entity(&e).ok_or(Rejection::BadManifest)?);
                 }
             }
             Event::Eof => break,

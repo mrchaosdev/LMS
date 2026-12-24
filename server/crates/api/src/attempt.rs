@@ -95,7 +95,7 @@ async fn load(pool: &PgPool, user: Uuid, attempt_id: Uuid) -> Result<Attempt, Pr
             position: q.position,
             points: q.points,
             kind: q.kind,
-            prompt: q.prompt,
+            prompt: public_prompt(&q.prompt),
             options: public_options(&q.options),
             saved: q.revision.zip(q.value).map(|(revision, value)| json!({ "revision": revision, "value": value })),
         })
@@ -107,6 +107,12 @@ async fn load(pool: &PgPool, user: Uuid, attempt_id: Uuid) -> Result<Attempt, Pr
         deadline_at: head.deadline_at,
         questions,
     })
+}
+
+/// Chỉ trả phần để hiển thị. Lời giải hay ghi chú của người soạn không ra ngoài.
+fn public_prompt(prompt: &Value) -> Value {
+    let shown = ["text", "image"].into_iter().filter_map(|k| prompt.get(k).map(|v| (k.to_owned(), v.clone())));
+    Value::Object(shown.collect())
 }
 
 /// Chỉ giữ `id` và `text`, để dữ liệu thừa trong ngân hàng đề không lộ đáp án.
