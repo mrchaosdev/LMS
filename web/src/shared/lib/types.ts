@@ -8,7 +8,7 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 export type ProblemCode =
   | "unauthenticated" | "forbidden" | "not_found" | "invalid" | "attempt_closed" | "deadline_passed" | "no_attempts_left"
   | "package_rejected" | "bad_credentials" | "mfa_required" | "rate_limited" | "class_full" | "already_released"
-  | "enrollment_expired" | "not_enough_seats" | "order_closed" | "seat_in_use" | "file_rejected" | "class_cancelled" | "conflict" | "unavailable" | "internal";
+  | "enrollment_expired" | "not_enough_seats" | "order_closed" | "seat_in_use" | "file_rejected" | "class_cancelled" | "version_locked" | "version_incomplete" | "question_locked" | "conflict" | "unavailable" | "internal";
 
 export type CriterionKind = "lessons" | "attendance" | "practical" | "exam" | "manual";
 export type EvidenceStatus = "met" | "missing" | "failed" | "exempt";

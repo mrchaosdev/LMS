@@ -37,3 +37,22 @@
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body header, body footer { display: none !important; }
 }
+
+/* Chữ bài học: cùng một kiểu khi soạn và khi học. */
+@layer components {
+  .rich { overflow-wrap: anywhere; }
+  .rich > * + *, .rich .ProseMirror > * + * { margin-top: 0.75em; }
+  .rich h3, .rich .ProseMirror h2 { font-size: var(--text-section); line-height: var(--text-section--line-height); font-weight: 700; }
+  .rich h4, .rich .ProseMirror h3 { font-weight: 700; }
+  .rich ul { list-style: disc; padding-left: 1.5rem; }
+  .rich ol { list-style: decimal; padding-left: 1.5rem; }
+  .rich blockquote { border-left: 8px solid var(--color-line); padding-left: 1rem; }
+  .rich a { text-decoration: underline; text-underline-offset: 4px; color: var(--color-brand); }
+  .rich table { border-collapse: collapse; width: 100%; }
+  .rich th, .rich td { border: 1px solid var(--color-control); padding: 0.5rem; text-align: left; vertical-align: top; min-width: 4rem; }
+  .rich th { background: var(--color-surface); font-weight: 600; }
+  .rich .selectedCell { background: var(--color-selected); }
+  .rich .ProseMirror { min-height: 6rem; white-space: pre-wrap; }
+  /* Bảng rộng tự cuộn trong ô soạn, không đẩy cả trang. */
+  .rich .ProseMirror table { display: block; overflow-x: auto; }
+}

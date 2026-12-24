@@ -1,0 +1,16 @@
+export const lesson = {
+  "lessonView.empty": "This lesson has no content yet",
+  "lessonView.noFile": "No file chosen yet",
+  "lessonView.captions": "Captions",
+  "lessonView.transcript": "Show transcript",
+  "lessonView.download": "Download {name}, {size}",
+  "lessonView.noQuestion": "No question yet",
+  "lessonView.noOption": "Empty choice",
+  "lessonView.pickMany": "Select every correct answer",
+  "lessonView.answer": "Answer",
+  "lessonView.checking": "Checking",
+  "lessonView.right": "Correct",
+  "lessonView.wrong": "Not quite. Change your answer and try again.",
+  "lessonView.best": "This is the best way to handle it",
+  "lessonView.notBest": "There is a better way. You can choose again.",
+};

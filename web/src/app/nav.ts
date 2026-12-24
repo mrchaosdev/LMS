@@ -36,7 +36,7 @@ export const NAV: Record<Role, Item[]> = {
   ],
 };
 
-export const owns = (role: Role, path: string) => NAV[role].some((i) => path === i.to || path.startsWith(`${i.to}/`));
+export const owns = (role: Role, path: string) => NAV[role].some((i) => path === i.to || path.startsWith(`${i.to}/`) || (i.to === "/danh-muc" && path.startsWith("/khoa/")));
 
 /** Tên trang theo mục điều hướng khớp dài nhất. */
 export const titleFor = (path: string) =>

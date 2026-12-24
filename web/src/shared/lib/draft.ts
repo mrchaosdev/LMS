@@ -1,4 +1,4 @@
-/** Nơi duy nhất dùng localStorage: giữ đáp án thi chưa được máy chủ nhận, theo người dùng và lượt thi. */
+/** Nơi duy nhất dùng localStorage: giữ đáp án thi và bài đang soạn chưa được máy chủ nhận, theo người dùng. */
 export type DraftAnswer = { revision: number; value: string[] };
 export type Draft = Record<string, DraftAnswer>;
 
@@ -34,3 +34,24 @@ export function answerAccepted(userId: string, attemptId: string, questionId: st
 }
 
 export const clearDraft = (userId: string, attemptId: string) => writeDraft(userId, attemptId, {});
+
+const lessonKey = (userId: string, lessonId: string) => `lms:lesson:${userId}:${lessonId}`;
+
+export function readLessonDraft<T>(userId: string, lessonId: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(lessonKey(userId, lessonId)) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Trả `false` khi trình duyệt không cho lưu: lúc đó rời trang là mất chữ, phải cảnh báo. */
+export function keepLessonDraft(userId: string, lessonId: string, value: unknown): boolean {
+  try {
+    if (value === null) localStorage.removeItem(lessonKey(userId, lessonId));
+    else localStorage.setItem(lessonKey(userId, lessonId), JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}

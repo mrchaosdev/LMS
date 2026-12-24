@@ -45,6 +45,8 @@ const workPages = [
   page("/dang-ky-hoc", () => import("@/features/registrations/RegistrationsPage").then((m) => m.RegistrationsPage)),
   page("/danh-muc", () => import("@/features/courses/CoursesPage").then((m) => m.CoursesPage)),
   page("/danh-muc/:id", () => import("@/features/courses/ListingPage").then((m) => m.ListingPage)),
+  page("/khoa/:courseId", () => import("@/features/authoring/WorkspacePage").then((m) => m.WorkspacePage)),
+  page("/khoa/:courseId/ban/:versionId", () => import("@/features/authoring/EditorPage").then((m) => m.EditorPage)),
   page("/quan-tri", () => import("@/features/admin/UsersPage").then((m) => m.UsersPage)),
   page("/quan-tri/tong-quan", () => import("@/features/admin/OverviewPage").then((m) => m.OverviewPage)),
   page("/quan-tri/chung-chi", () => import("@/features/admin/CertificatesPage").then((m) => m.CertificatesPage)),

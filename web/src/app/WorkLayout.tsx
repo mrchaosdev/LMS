@@ -20,7 +20,7 @@ function Shell({ me }: { me: Me }) {
   const active = picked && owns(picked, pathname) ? picked : (roles.find((r) => owns(r, pathname)) ?? picked ?? roles[0]);
   const title = titleFor(pathname);
   // Lớp học, đơn và trang học viên tự vẽ dải tên của mình (PageBand).
-  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.|doanh-nghiep-khach\/.|tai-khoan)/.test(pathname);
+  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.|khoa\/.|doanh-nghiep-khach\/.|tai-khoan)/.test(pathname);
   const change = (role: Role) => {
     setPicked(role);
     const home = NAV[role][0];

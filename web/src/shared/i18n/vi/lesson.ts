@@ -1,0 +1,16 @@
+export const lesson = {
+  "lessonView.empty": "Bài này chưa có nội dung",
+  "lessonView.noFile": "Chưa chọn tệp",
+  "lessonView.captions": "Phụ đề",
+  "lessonView.transcript": "Xem lời thoại",
+  "lessonView.download": "Tải về {name}, {size}",
+  "lessonView.noQuestion": "Chưa có câu hỏi",
+  "lessonView.noOption": "Lựa chọn còn trống",
+  "lessonView.pickMany": "Chọn mọi đáp án đúng",
+  "lessonView.answer": "Trả lời",
+  "lessonView.checking": "Đang chấm",
+  "lessonView.right": "Đúng",
+  "lessonView.wrong": "Chưa đúng. Chọn lại rồi trả lời tiếp.",
+  "lessonView.best": "Đây là cách xử lý tốt nhất",
+  "lessonView.notBest": "Còn cách tốt hơn. Bạn có thể chọn lại.",
+} as const;
