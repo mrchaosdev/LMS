@@ -1,22 +1,13 @@
 {
-  "phase": "GD0",
-  "step": "done",
+  "phase": "GD1",
+  "step": "code",
   "done": [
-    "0.1",
-    "0.2",
-    "0.3",
-    "0.4",
-    "0.5"
+    "1.0",
+    "1.1"
   ],
-  "results": {
-    "0-schema": "ĐẠT",
-    "0-exam": "ĐẠT",
-    "0-scorm-zip": "ĐẠT",
-    "0-scorm-resume": "ĐẠT",
-    "0-load": "ĐẠT"
-  },
-  "retested": [
-    "0-scorm-resume"
-  ],
-  "finished": []
+  "results": {},
+  "retested": [],
+  "finished": [
+    "GD0"
+  ]
 }

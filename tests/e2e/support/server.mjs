@@ -33,7 +33,7 @@ function api(port, contentPort, appOrigin) {
       DATABASE_URL: `postgres://${PGUSER}:${encodeURIComponent(PGPASSWORD)}@${PGHOST}:${PGPORT}/${DB}`,
       LMS_LISTEN: `127.0.0.1:${port}`, LMS_CONTENT_LISTEN: `127.0.0.1:${contentPort}`,
       LMS_APP_ORIGIN: appOrigin, LMS_CONTENT_ORIGIN: `http://localhost:${contentPort}`,
-      LMS_LINK_KEY: "0f".repeat(32), LMS_STORAGE_DIR: storage, LMS_PLAYER_DIR: join(root, "scorm/player/dist"),
+      LMS_LINK_KEY: "0f".repeat(32), LMS_SECRET_KEY: "1e".repeat(32), LMS_MAIL_DIR: join(storage, "_mail"), LMS_STORAGE_DIR: storage, LMS_PLAYER_DIR: join(root, "scorm/player/dist"),
     },
   });
   children.push(c);

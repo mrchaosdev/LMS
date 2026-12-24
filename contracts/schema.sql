@@ -12,6 +12,7 @@ create type seat_state       as enum ('unassigned','invited','learning','complet
 create type order_status     as enum ('quoted','confirmed','paid','cancelled','refunded');
 create type payment_status   as enum ('received','matched','refunded');
 create type cert_status      as enum ('valid','withdrawn','replaced');
+create type class_kind       as enum ('scheduled','self_paced');
 
 -- ---------- Tài khoản [GD0: users, sessions] [GD1: còn lại]
 create table organizations (
@@ -27,7 +28,10 @@ create table users (
   password_hash text,
   mfa_secret_encrypted bytea,
   disabled_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  mfa_enabled_at timestamptz,
+  -- Bước TOTP đã dùng gần nhất, để một mã không dùng được hai lần.
+  mfa_last_step bigint not null default 0
 );
 create unique index users_email_key on users (lower(email));
 -- organization_id null nghĩa là vai trò nội bộ TÜV NORD.
@@ -48,6 +52,21 @@ create table sessions (
   created_at timestamptz not null default now()
 );
 create index sessions_user_idx on sessions (user_id);
+-- Đặt mật khẩu lần đầu và quên mật khẩu. Token sinh lúc gửi thư, ở đây chỉ có SHA-256.
+create table password_tokens (
+  token_hash bytea primary key check (octet_length(token_hash) = 32),
+  user_id uuid not null references users on delete cascade,
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+create index password_tokens_user_idx on password_tokens (user_id);
+
+-- Khóa là băm của mục đích cộng email hoặc IP, không lưu giá trị gốc.
+create table rate_limits (
+  key bytea primary key check (octet_length(key) = 32),
+  window_start timestamptz not null default now(),
+  hits int not null default 1 check (hits > 0)
+);
 
 -- ---------- Nội dung [GD0: tối thiểu] [GD3: soạn bài]
 create table courses (
@@ -112,7 +131,11 @@ create table classes (
   capacity int not null check (capacity > 0),
   starts_on date not null,
   ends_on date not null,
-  check (ends_on >= starts_on)
+  -- Lớp tự học: hạn tính riêng từng người; starts_on và ends_on là thời gian nhận ghi danh.
+  kind class_kind not null default 'scheduled',
+  access_days int check (access_days between 1 and 1095),
+  check (ends_on >= starts_on),
+  constraint classes_access_days_kind check ((kind = 'self_paced') = (access_days is not null))
 );
 create table class_staff (
   class_id uuid not null references classes on delete cascade,
@@ -126,6 +149,8 @@ create table enrollments (
   user_id uuid not null references users,
   organization_id uuid references organizations,
   created_at timestamptz not null default now(),
+  -- Null nghĩa là không có hạn riêng (lớp theo lịch).
+  expires_at timestamptz,
   unique (class_id, user_id)
 );
 create index enrollments_user_idx on enrollments (user_id);
@@ -211,6 +236,8 @@ create table attempts (
   auto_submitted boolean not null default false,
   score int,
   max_score int not null check (max_score > 0),
+  graded_by uuid references users,
+  graded_at timestamptz,
   unique (exam_id, enrollment_id, number),
   check (deadline_at > started_at),
   check ((status = 'in_progress') = (submitted_at is null)),
@@ -219,6 +246,7 @@ create table attempts (
 );
 create unique index attempts_one_open on attempts (exam_id, enrollment_id) where status = 'in_progress';
 create index attempts_expiry_idx on attempts (deadline_at) where status = 'in_progress';
+create index attempts_grading_idx on attempts (submitted_at) where status = 'submitted';
 -- Chụp câu hỏi lúc bắt đầu, để sửa ngân hàng đề không đổi bài đang thi.
 create table attempt_questions (
   attempt_id uuid not null references attempts on delete cascade,
@@ -439,3 +467,64 @@ begin
 end $$;
 create trigger certificates_need_decision before insert on certificates
   for each row execute function guard_certificate();
+
+-- Người ghi kết quả thực hành không tự công bố kết quả đó. Chỉ thêm, không sửa quyết định đã công bố.
+create function guard_decision() returns trigger language plpgsql as $$
+begin
+  if exists (select 1 from evidence_current ec join criteria c on c.id = ec.criterion_id
+             where ec.enrollment_id = new.enrollment_id and c.kind = 'practical'
+               and ec.status <> 'missing' and ec.recorded_by = new.released_by) then
+    raise exception 'Người ghi thực hành không tự công bố' using errcode = 'LM007';
+  end if;
+  if new.passed and exists (
+    select 1 from enrollments e join classes cl on cl.id = e.class_id
+    join criteria c on c.version_id = cl.version_id and c.required
+    left join evidence_current ec on ec.enrollment_id = e.id and ec.criterion_id = c.id
+    where e.id = new.enrollment_id and coalesce(ec.status, 'missing') not in ('met', 'exempt')) then
+    raise exception 'Còn điều kiện chưa đạt' using errcode = 'LM008';
+  end if;
+  return new;
+end $$;
+create trigger decisions_guard before insert on decisions
+  for each row execute function guard_decision();
+create trigger decisions_append_only before update or delete on decisions
+  for each row execute function reject_change();
+
+-- Bằng chứng phải thuộc đúng phiên bản khóa học của lớp.
+create function guard_evidence() returns trigger language plpgsql as $$
+begin
+  if not exists (select 1 from enrollments e join classes cl on cl.id = e.class_id
+                 join criteria c on c.version_id = cl.version_id
+                 where e.id = new.enrollment_id and c.id = new.criterion_id) then
+    raise exception 'Điều kiện không thuộc khóa học này' using errcode = 'LM009';
+  end if;
+  if exists (select 1 from decisions where enrollment_id = new.enrollment_id) then
+    raise exception 'Kết quả đã công bố' using errcode = 'LM010';
+  end if;
+  return new;
+end $$;
+create trigger evidence_guard before insert on evidence
+  for each row execute function guard_evidence();
+
+create function set_enrollment_expiry() returns trigger language plpgsql as $$
+begin
+  if new.expires_at is null then
+    select now() + make_interval(days => access_days) into new.expires_at from classes where id = new.class_id;
+  end if;
+  return new;
+end $$;
+create trigger enrollments_set_expiry before insert on enrollments
+  for each row execute function set_enrollment_expiry();
+
+-- Hết hạn thì không bắt đầu lượt thi mới và không lưu tiến độ bài học. Lượt thi đang mở vẫn làm nốt.
+create function guard_enrollment_open() returns trigger language plpgsql as $$
+begin
+  if exists (select 1 from enrollments where id = new.enrollment_id and expires_at < now()) then
+    raise exception 'Đã hết hạn học' using errcode = 'LM013';
+  end if;
+  return new;
+end $$;
+create trigger attempts_enrollment_open before insert on attempts
+  for each row execute function guard_enrollment_open();
+create trigger scorm_enrollment_open before insert or update on scorm_states
+  for each row execute function guard_enrollment_open();

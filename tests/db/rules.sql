@@ -60,5 +60,27 @@ do $$ begin if (select count(*) from seats) <> 200 then raise exception 'Không 
 update seats set state='invited', assignee_email='a@example.test' where position=1;
 select pg_temp.must_fail($$update seats set state='invited', assignee_email='A@example.test' where position=2$$,'23505');
 select pg_temp.must_fail($$update orders set seats_total=300$$,'LM005');
+-- GĐ1: công bố, bằng chứng, lớp tự học
+insert into course_versions(id,course_id,number) values ('00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000c1',2);
+insert into criteria(id,version_id,position,label,kind) values
+ ('00000000-0000-0000-0000-0000000000d2','00000000-0000-0000-0000-0000000000a2',1,'Thực hành','practical'),
+ ('00000000-0000-0000-0000-0000000000d3','00000000-0000-0000-0000-0000000000a2',2,'Hồ sơ','manual');
+insert into classes(id,version_id,code,title,capacity,starts_on,ends_on,kind,access_days) values ('00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-0000000000a2','L2','Lớp tự học',24,'2027-01-01','2027-12-31','self_paced',30);
+insert into enrollments(id,class_id,user_id) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-000000000002');
+do $$ begin if (select expires_at from enrollments where id='00000000-0000-0000-0000-000000000e02') is distinct from now()+interval '30 days' then raise exception 'Sai hạn học riêng'; end if; end $$;
+select pg_temp.must_fail($$insert into classes(version_id,code,title,capacity,starts_on,ends_on,kind) values ('00000000-0000-0000-0000-0000000000a2','L3','Thiếu hạn',24,'2027-01-01','2027-12-31','self_paced')$$,'23514');
+select pg_temp.must_fail($$insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-0000000000d1','met')$$,'LM009');
+insert into evidence(enrollment_id,criterion_id,status,recorded_by) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-0000000000d2','met','00000000-0000-0000-0000-000000000001');
+insert into users(id,email,full_name) values ('00000000-0000-0000-0000-000000000003','dp@example.test','Điều phối mẫu');
+select pg_temp.must_fail($$insert into decisions(enrollment_id,passed,released_by) values ('00000000-0000-0000-0000-000000000e02',true,'00000000-0000-0000-0000-000000000003')$$,'LM008');
+insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-0000000000d3','met');
+select pg_temp.must_fail($$insert into decisions(enrollment_id,passed,released_by) values ('00000000-0000-0000-0000-000000000e02',true,'00000000-0000-0000-0000-000000000001')$$,'LM007');
+insert into decisions(enrollment_id,passed,released_by) values ('00000000-0000-0000-0000-000000000e02',true,'00000000-0000-0000-0000-000000000003');
+select pg_temp.must_fail($$update decisions set passed=false$$,'LM001');
+select pg_temp.must_fail($$insert into evidence(enrollment_id,criterion_id,status) values ('00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-0000000000d3','failed')$$,'LM010');
+insert into certificates(public_code,enrollment_id,issued_by) values ('aaaaaaaaaaaaaaaaaaaaaaaa','00000000-0000-0000-0000-000000000e02','00000000-0000-0000-0000-000000000003');
+insert into exams(id,version_id,title,duration_minutes,pass_percent) values ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-0000000000a2','Thi 2',30,70);
+update enrollments set expires_at=now()-interval '1 day' where id='00000000-0000-0000-0000-000000000e02';
+select pg_temp.must_fail($$insert into attempts(exam_id,enrollment_id,number,deadline_at,max_score) values ('00000000-0000-0000-0000-0000000000e2','00000000-0000-0000-0000-000000000e02',1,now()+interval '1 min',1)$$,'LM013');
 rollback;
 \echo LUAT_DATABASE_DAT
