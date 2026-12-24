@@ -20,10 +20,10 @@ pub async fn overview(pool: &PgPool, actor: Uuid) -> Result<Value, StoreError> {
            'users', (select count(*) from users where disabled_at is null),
            'disabledUsers', (select count(*) from users where disabled_at is not null),
            'newRegistrations', (select count(*) from registrations where status = 'new'),
-           'runningClasses', (select count(*) from classes where ",
+           'runningClasses', (select count(*) from classes where cancelled_at is null and ",
         today!(),
         " between starts_on and ends_on),
-           'upcomingClasses', (select count(*) from classes where starts_on > ",
+           'upcomingClasses', (select count(*) from classes where cancelled_at is null and starts_on > ",
         today!(),
         "),
            'waitingGrading', (select coalesce(jsonb_agg(jsonb_build_object('classId', w.id, 'classCode', w.code,
@@ -32,13 +32,14 @@ pub async fn overview(pool: &PgPool, actor: Uuid) -> Result<Value, StoreError> {
                      from attempts a
                      join enrollments e on e.id = a.enrollment_id
                      join classes cl on cl.id = e.class_id
-                     where a.status = 'submitted' and e.user_id <> $1
+                     where a.status = 'submitted' and e.user_id <> $1 and e.withdrawn_at is null
                      group by cl.id order by oldest, cl.id limit 5) w),
            'readyToRelease', (select coalesce(jsonb_agg(jsonb_build_object('classId', r.id, 'classCode', r.code,
                  'classTitle', r.title, 'count', r.n) order by r.n desc, r.id), '[]'::jsonb)
                from (select cl.id, cl.code, cl.title, count(*) as n
                      from enrollments e join classes cl on cl.id = e.class_id
-                     where not exists (select 1 from decisions d where d.enrollment_id = e.id) and not ",
+                     where e.withdrawn_at is null and cl.cancelled_at is null
+                       and not exists (select 1 from decisions d where d.enrollment_id = e.id) and not ",
         has_open_requirement!(),
         "            group by cl.id order by n desc, cl.id limit 5) r),
            'validCertificates', (select count(*) from certificates where status = 'valid'),
@@ -63,7 +64,7 @@ pub async fn certificates(
     require_admin(&mut *pool.acquire().await?, actor).await?;
     Ok(sqlx::query_scalar(listing!(
         concat!(
-            "select t.id, t.issued_at, t.public_code, t.status, t.status_reason, t.expires_on, u.full_name, u.email,
+            "select t.id, t.issued_at, t.public_code, t.status, t.status_reason, t.expires_on, t.holder_name as full_name, u.email,
                     cl.id as class_id, cl.code as class_code, co.title as course_title
              from certificates t
              join enrollments e on e.id = t.enrollment_id
@@ -72,7 +73,7 @@ pub async fn certificates(
              join course_versions v on v.id = cl.version_id
              join courses co on co.id = v.course_id
              where ($2::text is null or t.status::text = $2) and ",
-            contains_text!("concat_ws(' ', t.public_code, u.full_name, u.email, cl.code)", "$1")
+            contains_text!("concat_ws(' ', t.public_code, t.holder_name, u.email, cl.code)", "$1")
         ),
         "issued_at desc, id desc",
         concat!(
@@ -102,7 +103,8 @@ pub async fn failed_jobs(pool: &PgPool, actor: Uuid, page: Paging) -> Result<Val
                  (select u.email from users u where u.id::text = j.payload->>'user_id'),
                  (select u.email from enrollments e join users u on u.id = e.user_id
                   where e.id::text = j.payload->>'enrollment_id'),
-                 (select r.email from registrations r where r.id::text = j.payload->>'registration_id')) as recipient
+                 (select r.email from registrations r where r.id::text = j.payload->>'registration_id'),
+                 (select s.assignee_email from seats s where s.id::text = j.payload->>'seat_id')) as recipient
              from jobs j where ",
             failed_job!("$1")
         ),

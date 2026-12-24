@@ -18,7 +18,7 @@ pub async fn attendance(pool: &PgPool, actor: Uuid, class_id: Uuid, session_id: 
          from enrollments e
          join users u on u.id = e.user_id
          left join attendance a on a.enrollment_id = e.id and a.session_id = $3
-         where e.class_id = $2 and ",
+         where e.class_id = $2 and e.withdrawn_at is null and ",
         is_staff!("e.class_id", ""),
         " order by u.full_name, e.id"
     ))
@@ -52,7 +52,7 @@ pub async fn save_attendance(
     staff::require(&mut tx, actor, class_id, Role::Instructor).await?;
     require_session(&mut tx, class_id, session_id).await?;
     let locked: Vec<Uuid> = sqlx::query_scalar(
-        "select id from enrollments where id = any($1) and class_id = $2 and user_id <> $3
+        "select id from enrollments where id = any($1) and class_id = $2 and user_id <> $3 and withdrawn_at is null
          order by id for no key update",
     )
     .bind(enrollments)

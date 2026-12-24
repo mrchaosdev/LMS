@@ -54,7 +54,7 @@ pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging)
             " between cl.starts_on and cl.ends_on),
                  'learners', (select count(distinct e.user_id) from enrollments e
                               join classes cl on cl.id = e.class_id
-                              join course_versions v on v.id = cl.version_id where v.course_id = c.id))
+                              join course_versions v on v.id = cl.version_id where v.course_id = c.id and e.withdrawn_at is null))
                from courses c where c.id = f.id)"
         ),
         "$5",

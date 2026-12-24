@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use axum::{Json, http::{StatusCode, header}, response::{IntoResponse, Response}};
 use lms_store::StoreError;
 use serde_json::{Value, json};
@@ -8,7 +10,7 @@ pub struct Problem {
     status: StatusCode,
     code: &'static str,
     title: &'static str,
-    fields: Vec<(&'static str, &'static str)>,
+    fields: Vec<(Cow<'static, str>, &'static str)>,
 }
 
 impl Problem {
@@ -17,7 +19,7 @@ impl Problem {
     }
     /// Gắn câu lỗi cho một trường của thân gửi lên.
     pub fn with_field(mut self, field: &'static str, message: &'static str) -> Self {
-        self.fields.push((field, message));
+        self.fields.push((field.into(), message));
         self
     }
     pub const fn unauthenticated() -> Self {
@@ -34,6 +36,12 @@ impl Problem {
     }
     pub const fn rate_limited_briefly() -> Self {
         Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Bạn tra cứu quá nhiều lần. Đợi một phút rồi thử lại.")
+    }
+    pub const fn rate_limited_for_an_hour() -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Bạn gửi lại quá nhiều lần. Đợi một giờ rồi thử lại.")
+    }
+    pub const fn file_rejected(reason: &'static str) -> Self {
+        Self::new(StatusCode::UNPROCESSABLE_ENTITY, "file_rejected", reason)
     }
     pub const fn forbidden() -> Self {
         Self::new(StatusCode::FORBIDDEN, "forbidden", "Bạn không được thực hiện thao tác này.")
@@ -73,6 +81,19 @@ impl From<StoreError> for Problem {
             StoreError::EnrollmentExpired => {
                 Self::new(StatusCode::CONFLICT, "enrollment_expired", "Đã hết hạn học. Liên hệ điều phối viên để gia hạn.")
             }
+            StoreError::NotEnoughSeats => {
+                Self::new(StatusCode::CONFLICT, "not_enough_seats", "Đơn không còn đủ chỗ trống.")
+            }
+            StoreError::OrderClosed => {
+                Self::new(StatusCode::CONFLICT, "order_closed", "Đơn chưa xác nhận, đã đóng hoặc quá hạn.")
+            }
+            StoreError::SeatInUse => Self::new(StatusCode::CONFLICT, "seat_in_use", "Người này đã bắt đầu học."),
+            StoreError::ClassCancelled => Self::new(StatusCode::CONFLICT, "class_cancelled", "Lớp đã hủy."),
+            StoreError::People(bad) => {
+                let mut problem = Self::invalid();
+                problem.fields = bad.into_iter().map(|(i, message)| (format!("people.{i}").into(), message)).collect();
+                problem
+            }
             StoreError::Database(e) => {
                 tracing::error!(error = %e, "lỗi database");
                 Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", "Có lỗi khi xử lý. Thử lại sau ít phút.")
@@ -85,7 +106,7 @@ impl IntoResponse for Problem {
     fn into_response(self) -> Response {
         let mut body = json!({ "code": self.code, "status": self.status.as_u16(), "title": self.title });
         if !self.fields.is_empty() {
-            body["fields"] = self.fields.iter().map(|(k, v)| ((*k).into(), Value::from(*v))).collect::<serde_json::Map<_, _>>().into();
+            body["fields"] = self.fields.iter().map(|(k, v)| (k.to_string(), Value::from(*v))).collect::<serde_json::Map<_, _>>().into();
         }
         (self.status, [(header::CONTENT_TYPE, "application/problem+json")], Json(body)).into_response()
     }

@@ -93,3 +93,46 @@ macro_rules! certificate_code {
           order by (t.status = 'valid') desc, t.issued_at desc limit 1)"
     };
 }
+
+/// Người đang ghi danh ở lớp `$class`, không tính người đã rút.
+macro_rules! enrolled_count {
+    ($class:literal) => {
+        concat!("(select count(*) from enrollments ae where ae.class_id = ", $class, " and ae.withdrawn_at is null)")
+    };
+}
+
+/// Chỗ doanh nghiệp giữ ở lớp `$class`: chỗ của đơn còn mở mà chưa có người đang ghi danh.
+macro_rules! reserved_count {
+    ($class:literal) => {
+        concat!(
+            "(select count(*) from orders ho join seats hs on hs.order_id = ho.id where ho.class_id = ", $class,
+            " and ho.status not in ('cancelled', 'refunded') and ho.expires_on >= ", today!(),
+            " and not exists (select 1 from enrollments he where he.id = hs.enrollment_id and he.withdrawn_at is null))"
+        )
+    };
+}
+
+/// Số chỗ đã dùng trong sĩ số lớp `$class`.
+macro_rules! taken_count {
+    ($class:literal) => {
+        concat!("(", enrolled_count!($class), " + ", reserved_count!($class), ")")
+    };
+}
+
+/// Người gọi là tài chính hoặc quản trị.
+macro_rules! is_back_office {
+    () => {
+        "exists (select 1 from memberships b where b.user_id = $1 and b.role in ('finance', 'admin') and b.organization_id is null)"
+    };
+}
+
+/// Người gọi thấy được doanh nghiệp `$organization`: tài chính, quản trị, hoặc đại diện của chính nó.
+macro_rules! sees_organization {
+    ($organization:literal) => {
+        concat!(
+            "(", is_back_office!(),
+            " or exists (select 1 from memberships r where r.user_id = $1 and r.role = 'employer' and r.organization_id = ",
+            $organization, "))"
+        )
+    };
+}

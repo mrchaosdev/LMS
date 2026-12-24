@@ -66,7 +66,7 @@ pub async fn user_enrollments(pool: &PgPool, actor: Uuid, user_id: Uuid, page: P
     account::require_admin(&mut db, actor).await?;
     one_user(&mut db, user_id).await?;
     Ok(sqlx::query_scalar(listing!(
-        "select e.id, e.created_at from enrollments e where e.user_id = $1",
+        "select e.id, e.created_at from enrollments e where e.user_id = $1 and e.withdrawn_at is null",
         "created_at desc, id desc",
         concat!(
             "(select jsonb_build_object('enrollmentId', e.id, 'classId', cl.id, 'classCode', cl.code,

@@ -12,11 +12,13 @@ lms-scorm.workspace = true
 aes-gcm.workspace = true
 argon2.workspace = true
 axum.workspace = true
+calamine.workspace = true
 getrandom.workspace = true
 hmac.workspace = true
 http-body-util.workspace = true
 percent-encoding.workspace = true
 qrcode.workspace = true
+rust_xlsxwriter.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
@@ -29,6 +31,7 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

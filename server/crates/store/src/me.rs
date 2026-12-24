@@ -30,7 +30,7 @@ pub async fn list(pool: &PgPool, user_id: Uuid, finished: Option<bool>, page: Pa
            select e.id, e.created_at,
                   coalesce(e.expires_at < now(), false)
                   or exists (select 1 from decisions d where d.enrollment_id = e.id) as finished
-           from enrollments e where e.user_id = $1) x
+           from enrollments e where e.user_id = $1 and e.withdrawn_at is null) x
          where ($2::bool is null or x.finished = $2)",
         "finished, created_at desc, id desc",
         concat!(
@@ -90,7 +90,7 @@ pub async fn detail(pool: &PgPool, user_id: Uuid, enrollment_id: Uuid) -> Result
                                  order by a.number desc limit 1)) order by x.title, x.id), '[]'::jsonb)
                      from exams x where x.version_id = cl.version_id))
          from enrollments e join classes cl on cl.id = e.class_id
-         where e.id = $2 and e.user_id = $1"
+         where e.id = $2 and e.user_id = $1 and e.withdrawn_at is null"
     ))
     .bind(user_id)
     .bind(enrollment_id)

@@ -15,15 +15,20 @@ pub mod enrollment;
 pub mod evidence;
 pub mod exam;
 pub mod grading;
+pub mod idempotency;
+pub mod invitation;
 pub mod jobs;
 pub mod marking;
 pub mod me;
 pub mod mfa;
+pub mod order;
+pub mod organization;
 pub mod password;
 pub mod rate;
 pub mod registration;
 pub mod release;
 pub mod scorm;
+pub mod seat;
 pub mod session;
 pub mod staff;
 
@@ -58,6 +63,17 @@ pub enum StoreError {
     AlreadyReleased,
     #[error("đã hết hạn học")]
     EnrollmentExpired,
+    #[error("không đủ chỗ trống")]
+    NotEnoughSeats,
+    #[error("đơn đã đóng")]
+    OrderClosed,
+    #[error("người này đã bắt đầu học")]
+    SeatInUse,
+    #[error("lớp đã hủy")]
+    ClassCancelled,
+    /// Lỗi theo từng người trong danh sách gửi lên: (vị trí từ 0, câu lỗi).
+    #[error("danh sách không hợp lệ")]
+    People(Vec<(usize, &'static str)>),
     #[error(transparent)]
     Database(sqlx::Error),
 }
@@ -70,7 +86,10 @@ impl From<sqlx::Error> for StoreError {
             Some("LM004") => Self::DeadlinePassed,
             Some("LM009") => Self::Invalid { field: "criterionId", message: "Điều kiện không thuộc khóa học này." },
             Some("LM010") => Self::AlreadyReleased,
+            Some("LM011") => Self::SeatInUse,
+            Some("LM012") => Self::Conflict,
             Some("LM013") => Self::EnrollmentExpired,
+            Some("LM014") => Self::ClassCancelled,
             // Chỉ cho thêm mới, nội dung đã xuất bản, số chỗ cố định, chưa có quyết định đạt,
             // tự công bố thực hành, còn điều kiện chưa đạt: đều xung đột với dữ liệu hiện có.
             Some("LM001" | "LM002" | "LM005" | "LM006" | "LM007" | "LM008") => Self::Conflict,

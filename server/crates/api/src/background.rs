@@ -23,7 +23,7 @@ pub fn spawn_background(state: AppState) -> JoinHandle<()> {
             if let Err(e) = run_jobs(&state).await {
                 tracing::error!(error = %e, "không chạy được hàng việc");
             }
-            if round % PURGE_EVERY == 0
+            if round.is_multiple_of(PURGE_EVERY)
                 && let Err(e) = session::purge_expired(&state.pool).await
             {
                 tracing::error!(error = %e, "không dọn được dữ liệu quá hạn");

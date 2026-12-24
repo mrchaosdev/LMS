@@ -47,12 +47,14 @@ pub async fn create(pool: &PgPool, new: &NewRegistration) -> Result<(), StoreErr
         .await?
         .ok_or(StoreError::NotFound)?;
     if let Some(class_id) = new.class_id {
-        let (started, left): (bool, i64) = sqlx::query_as(concat!(
+        let (started, left, cancelled): (bool, i64, bool) = sqlx::query_as(concat!(
             "select case when cl.kind = 'scheduled' then cl.starts_on <= ",
             today!(),
             " else cl.ends_on < ",
             today!(),
-            " end, cl.capacity - (select count(*) from enrollments e where e.class_id = cl.id)
+            " end, cl.capacity - ",
+            taken_count!("cl.id"),
+            ", cl.cancelled_at is not null
              from classes cl join course_versions v on v.id = cl.version_id
              where cl.id = $1 and v.course_id = $2"
         ))
@@ -61,6 +63,9 @@ pub async fn create(pool: &PgPool, new: &NewRegistration) -> Result<(), StoreErr
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(StoreError::NotFound)?;
+        if cancelled {
+            return Err(StoreError::ClassCancelled);
+        }
         if started {
             return Err(StoreError::Conflict);
         }
@@ -134,6 +139,7 @@ macro_rules! registration_json {
                'fullName', r.full_name, 'email', r.email, 'phone', r.phone, 'company', r.company,
                'seats', r.seats, 'note', r.note, 'status', r.status, 'staffNote', r.staff_note,
                'handledBy', (select u.full_name from users u where u.id = r.handled_by),
+               'orderId', r.order_id, 'orderNumber', (select o.number from orders o where o.id = r.order_id),
                'createdAt', ",
             utc!("r.created_at"),
             ")"

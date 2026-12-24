@@ -18,7 +18,7 @@ pub async fn queue(pool: &PgPool, actor: Uuid, class_id: Uuid, page: Paging) -> 
              from attempts a
              join enrollments e on e.id = a.enrollment_id
              join exams x on x.id = a.exam_id
-             where e.class_id = $2 and e.user_id <> $1 and a.status = 'submitted' and ",
+             where e.class_id = $2 and e.user_id <> $1 and e.withdrawn_at is null and a.status = 'submitted' and ",
             is_staff!("e.class_id", "and s.role = 'instructor'")
         ),
         "submitted_at, id",

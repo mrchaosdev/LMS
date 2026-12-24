@@ -36,7 +36,7 @@ async fn candidates(db: &mut PgConnection, viewer: Uuid, class_id: Uuid) -> Resu
              when c.required and now.status = 'failed' then 'failed'
              when c.required and (now.status is null or now.status = 'missing') then 'missing'
            end as kind) r on true
-         where e.class_id = $2 and not exists (select 1 from decisions d where d.enrollment_id = e.id)
+         where e.class_id = $2 and e.withdrawn_at is null and not exists (select 1 from decisions d where d.enrollment_id = e.id)
          group by e.id, u.full_name
          order by u.full_name, e.id",
     )
@@ -88,8 +88,14 @@ pub async fn release(pool: &PgPool, actor: Uuid, class_id: Uuid, expected: &[Uui
         .await?;
     // 122 bit ngẫu nhiên, không đoán được.
     sqlx::query(
-        "insert into certificates (public_code, enrollment_id, issued_by)
-         select replace(gen_random_uuid()::text, '-', ''), x, $2 from unnest($1::uuid[]) x",
+        "insert into certificates (public_code, enrollment_id, issued_by, expires_on)
+         select replace(gen_random_uuid()::text, '-', ''), e.id, $2,
+                ((now() at time zone 'Asia/Ho_Chi_Minh')::date + make_interval(months => co.validity_months))::date
+         from unnest($1::uuid[]) x
+         join enrollments e on e.id = x
+         join classes cl on cl.id = e.class_id
+         join course_versions v on v.id = cl.version_id
+         join courses co on co.id = v.course_id",
     )
     .bind(&ids)
     .bind(actor)

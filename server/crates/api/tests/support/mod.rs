@@ -13,6 +13,7 @@ use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, postgres::{PgConnect
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub mod business;
 pub mod catalog;
 pub mod classroom;
 
@@ -200,6 +201,13 @@ impl TestApp {
             .uri("/api/catalog/registrations")
             .header("idempotency-key", key.to_string());
         let (status, _, value) = self.dispatch(request, None, Some(ORIGIN), Some(body)).await;
+        (status, value)
+    }
+
+    /// Như `post`, kèm `Idempotency-Key`.
+    pub async fn post_keyed(&self, user: &TestUser, path: &str, key: Uuid, body: Value) -> (StatusCode, Value) {
+        let request = Request::builder().method(Method::POST).uri(path).header("idempotency-key", key.to_string());
+        let (status, _, value) = self.dispatch(request, Some(&user.cookie), Some(ORIGIN), Some(body)).await;
         (status, value)
     }
 

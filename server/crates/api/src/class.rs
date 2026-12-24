@@ -169,7 +169,7 @@ pub async fn learners(
     params: Params,
 ) -> Result<Json<Value>, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
-    let state = choice(params.state.as_deref(), &["ready", "held", "released"], "state")?;
+    let state = choice(params.state.as_deref(), &["ready", "held", "released", "withdrawn"], "state")?;
     let q = term(params.q.as_deref())?;
     Ok(page.respond(enrollment::learners(&pool, user, class_id, q, state, page.window()).await?))
 }

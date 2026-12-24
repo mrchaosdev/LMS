@@ -17,14 +17,15 @@ macro_rules! class_of_course {
 macro_rules! class_open {
     () => {
         concat!(
-            "case when cl.kind = 'scheduled' then cl.starts_on > ", today!(), " else cl.ends_on >= ", today!(), " end"
+            "cl.cancelled_at is null and case when cl.kind = 'scheduled' then cl.starts_on > ", today!(),
+            " else cl.ends_on >= ", today!(), " end"
         )
     };
 }
 
 macro_rules! seats_left {
     () => {
-        "(cl.capacity - (select count(*) from enrollments en where en.class_id = cl.id))"
+        concat!("(cl.capacity - ", taken_count!("cl.id"), ")")
     };
 }
 
@@ -40,7 +41,7 @@ macro_rules! learner_count {
     () => {
         concat!(
             "(select count(distinct en.user_id) from enrollments en join classes cl on cl.id = en.class_id where ",
-            class_of_course!(), ")"
+            class_of_course!(), " and en.withdrawn_at is null)"
         )
     };
 }
@@ -70,7 +71,7 @@ macro_rules! card_json {
             class_of_course!(), " and ", class_open!(), "),
                'learners', ", learner_count!(), ",
                'next', (select ", class_json!(), " from classes cl where ", class_of_course!(),
-            " and cl.kind = 'scheduled' and cl.starts_on > ", today!(), " and ", seats_left!(),
+            " and cl.cancelled_at is null and cl.kind = 'scheduled' and cl.starts_on > ", today!(), " and ", seats_left!(),
             " > 0 order by cl.starts_on, cl.id limit 1))"
         )
     };
@@ -91,7 +92,7 @@ pub async fn courses(pool: &PgPool, filter: &CourseFilter<'_>, page: Paging) -> 
             "select co.id, case $5
                when 'popular' then -", learner_count!(), "
                when 'soonest' then coalesce((select min(cl.starts_on) from classes cl where ", class_of_course!(),
-            " and cl.kind = 'scheduled' and cl.starts_on > ", today!(), " and ", seats_left!(),
+            " and cl.cancelled_at is null and cl.kind = 'scheduled' and cl.starts_on > ", today!(), " and ", seats_left!(),
             " > 0) - date '2000-01-01', 2147483647)::bigint
                when 'newest' then -(extract(epoch from co.listed_at) * 1000000)::bigint
                else coalesce(co.price_vnd, 9223372036854775807) end as rank

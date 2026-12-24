@@ -21,14 +21,20 @@ impl Rule {
     pub const fn per_15_minutes(purpose: &'static str, max: i32) -> Self {
         Self { purpose, max, window_seconds: 15 * 60 }
     }
+    pub const fn per_hour(purpose: &'static str, max: i32) -> Self {
+        Self { purpose, max, window_seconds: 60 * 60 }
+    }
 }
 
 /// Giữ một lượt; quá giới hạn trả 429.
 pub async fn take(pool: &PgPool, rule: Rule, subject: &str) -> Result<(), Problem> {
     let hits = rate::hit(pool, rule.purpose, subject, rule.window_seconds).await?;
     if hits > rule.max {
-        let brief = rule.window_seconds <= 60;
-        return Err(if brief { Problem::rate_limited_briefly() } else { Problem::rate_limited() });
+        return Err(match rule.window_seconds {
+            ..=60 => Problem::rate_limited_briefly(),
+            3600.. => Problem::rate_limited_for_an_hour(),
+            _ => Problem::rate_limited(),
+        });
     }
     Ok(())
 }

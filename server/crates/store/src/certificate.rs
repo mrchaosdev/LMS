@@ -8,13 +8,12 @@ use crate::{StoreError, audit};
 /// Đúng các trường hợp đồng cho phép công khai. Không email, không điểm.
 async fn public_view(db: &mut PgConnection, code: &str) -> Result<Value, StoreError> {
     sqlx::query_scalar(concat!(
-        "select jsonb_build_object('publicCode', t.public_code, 'status', t.status, 'fullName', u.full_name,
+        "select jsonb_build_object('publicCode', t.public_code, 'status', t.status, 'fullName', t.holder_name,
                 'courseTitle', co.title, 'expiresOn', t.expires_on, 'issuedAt', ",
         utc!("t.issued_at"),
         ")
          from certificates t
          join enrollments e on e.id = t.enrollment_id
-         join users u on u.id = e.user_id
          join classes cl on cl.id = e.class_id
          join course_versions v on v.id = cl.version_id
          join courses co on co.id = v.course_id

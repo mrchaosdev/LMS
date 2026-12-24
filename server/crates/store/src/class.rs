@@ -12,6 +12,7 @@ macro_rules! summary {
         concat!(
             "jsonb_build_object('id', cl.id, 'code', cl.code, 'title', cl.title, 'kind', cl.kind,
                'accessDays', cl.access_days, 'startsOn', cl.starts_on, 'endsOn', cl.ends_on, 'capacity', cl.capacity,
+               'cancelled', cl.cancelled_at is not null,
                'courseTitle', (select co.title from course_versions cv join courses co on co.id = cv.course_id
                                where cv.id = cl.version_id),
                'myRoles', case when ",
@@ -21,12 +22,15 @@ macro_rules! summary {
                        join memberships m on m.user_id = s.user_id and m.role = s.role and m.organization_id is null
                        where s.class_id = cl.id and s.user_id = $1) end,
                'counts', (select jsonb_build_object('enrolled', count(*),
+                            'reserved', ",
+            reserved_count!("cl.id"),
+            ",
                             'released', count(*) filter (where x.released),
                             'ready', count(*) filter (where not x.released and not x.open),
                             'held', count(*) filter (where not x.released and x.open))
                           from (select exists (select 1 from decisions d where d.enrollment_id = e.id) as released, ",
             has_open_requirement!(),
-            " as open from enrollments e where e.class_id = cl.id) x))"
+            " as open from enrollments e where e.class_id = cl.id and e.withdrawn_at is null) x))"
         )
     };
 }
@@ -99,7 +103,9 @@ async fn one(db: &mut PgConnection, actor: Uuid, class_id: Uuid) -> Result<Value
     sqlx::query_scalar(concat!(
         "select ",
         summary!(),
-        " || jsonb_build_object(
+        " || jsonb_build_object('version', cl.row_version, 'cancelReason', cl.cancel_reason, 'cancelledAt', ",
+        utc!("cl.cancelled_at"),
+        ",
              'criteria', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'position', c.position,
                             'label', c.label, 'kind', c.kind, 'required', c.required) order by c.position), '[]'::jsonb)
                           from criteria c where c.version_id = cl.version_id),
@@ -109,7 +115,7 @@ async fn one(db: &mut PgConnection, actor: Uuid, class_id: Uuid) -> Result<Value
         utc!("t.ends_at"),
         ", 'venue', t.venue, 'joinUrl', t.join_url) order by t.starts_at, t.id), '[]'::jsonb)
                           from class_sessions t where t.class_id = cl.id),
-             'staff', (select coalesce(jsonb_agg(jsonb_build_object('fullName', u.full_name, 'role', s.role)
+             'staff', (select coalesce(jsonb_agg(jsonb_build_object('fullName', u.full_name, 'email', u.email, 'role', s.role)
                             order by s.role, u.full_name, u.id), '[]'::jsonb)
                        from class_staff s join users u on u.id = s.user_id where s.class_id = cl.id))
            from classes cl where cl.id = $2 and ",

@@ -10,6 +10,8 @@ pub const PASSWORD_RESET: &str = "password_reset";
 pub const CERTIFICATE_ISSUED: &str = "certificate_issued";
 /// `payload`: `{registration_id}`.
 pub const REGISTRATION_RECEIVED: &str = "registration_received";
+/// `payload`: `{seat_id}`.
+pub const SEAT_INVITATION: &str = "seat_invitation";
 pub const MAX_TRIES: i32 = 8;
 
 #[derive(sqlx::FromRow)]

@@ -9,7 +9,7 @@ use crate::{
     staff::{self, Role},
 };
 
-/// Học viên xếp theo họ tên. `state`: `ready`, `held`, `released` hoặc bỏ trống.
+/// Học viên xếp theo họ tên. `state`: `ready`, `held`, `released`, `withdrawn`; bỏ trống là mọi người chưa rút.
 pub async fn learners(
     pool: &PgPool,
     actor: Uuid,
@@ -23,7 +23,8 @@ pub async fn learners(
         concat!(
             "select * from (
                select e.id, u.full_name,
-                 case when exists (select 1 from decisions d where d.enrollment_id = e.id) then 'released'
+                 case when e.withdrawn_at is not null then 'withdrawn'
+                      when exists (select 1 from decisions d where d.enrollment_id = e.id) then 'released'
                       when ",
             has_open_requirement!(),
             " then 'held' else 'ready' end as state
@@ -34,7 +35,7 @@ pub async fn learners(
             is_staff!("cl.id", ""),
             " and ",
             contains_text!("u.full_name || ' ' || u.email", "$3"),
-            ") x where ($4::text is null or x.state = $4)"
+            ") x where case when $4::text is null then x.state <> 'withdrawn' else x.state = $4 end"
         ),
         "full_name, id",
         concat!(
@@ -98,14 +99,18 @@ pub(crate) async fn enroll_in(
 ) -> Result<Enrolled, StoreError> {
     staff::require(&mut *db, actor, class_id, Role::Coordinator).await?;
     // Khóa lớp để hai lần ghi danh không cùng vượt sĩ số.
-    let (capacity, closed): (i32, bool) = sqlx::query_as(
+    let (capacity, closed, cancelled): (i32, bool, bool) = sqlx::query_as(
         "select capacity, kind = 'self_paced'
-                  and (now() at time zone 'Asia/Ho_Chi_Minh')::date not between starts_on and ends_on
+                  and (now() at time zone 'Asia/Ho_Chi_Minh')::date not between starts_on and ends_on,
+                cancelled_at is not null
          from classes where id = $1 for no key update",
     )
     .bind(class_id)
     .fetch_one(&mut *db)
     .await?;
+    if cancelled {
+        return Err(StoreError::ClassCancelled);
+    }
     let mut added = 0;
     for learner in learners {
         let user = account::ensure_user(&mut *db, &learner.email, &learner.full_name).await?;
@@ -127,11 +132,12 @@ pub(crate) async fn enroll_in(
         if closed {
             return Err(StoreError::Conflict);
         }
-        let enrolled: i64 = sqlx::query_scalar("select count(*) from enrollments where class_id = $1")
+        // Tính cả chỗ doanh nghiệp đang giữ.
+        let taken: i64 = sqlx::query_scalar(concat!("select ", taken_count!("$1")))
             .bind(class_id)
             .fetch_one(&mut *db)
             .await?;
-        if enrolled > i64::from(capacity) {
+        if taken > i64::from(capacity) {
             return Err(StoreError::ClassFull);
         }
         let detail = json!({ "added": added });

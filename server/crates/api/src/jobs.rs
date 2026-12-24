@@ -1,11 +1,17 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
-use lms_store::{StoreError, certificate, jobs, password, registration};
+use lms_store::{StoreError, certificate, invitation, jobs, password, registration};
 use uuid::Uuid;
 
 use crate::{AppState, auth::token_hash, crypto, release::verify_url};
 
-const KINDS: &[&str] = &[jobs::PASSWORD_SETUP, jobs::PASSWORD_RESET, jobs::CERTIFICATE_ISSUED, jobs::REGISTRATION_RECEIVED];
+const KINDS: &[&str] = &[
+    jobs::PASSWORD_SETUP,
+    jobs::PASSWORD_RESET,
+    jobs::CERTIFICATE_ISSUED,
+    jobs::REGISTRATION_RECEIVED,
+    jobs::SEAT_INVITATION,
+];
 const BATCH: usize = 50;
 
 /// Làm các việc đến hạn. Lỗi của một việc chỉ lùi giờ việc đó.
@@ -30,6 +36,7 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::PASSWORD_RESET => password_mail(state, job, 3600, "Đặt lại mật khẩu", "1 giờ").await,
         jobs::CERTIFICATE_ISSUED => certificate_mail(state, job).await,
         jobs::REGISTRATION_RECEIVED => registration_mail(state, job).await,
+        jobs::SEAT_INVITATION => invitation_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -95,6 +102,29 @@ async fn registration_mail(state: &AppState, job: &jobs::Job) -> Result<(), Stri
         notice.reference
     );
     deliver(state, format!("{}-registration", job.id), notice.email, "Đã nhận đăng ký của bạn", body).await
+}
+
+/// Token nằm sau `#` để không vào log truy cập, và chỉ tồn tại trong thư.
+async fn invitation_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let seat: Uuid = job.payload["seat_id"].as_str().and_then(|v| v.parse().ok()).ok_or("payload thiếu seat_id")?;
+    let database = |e: StoreError| e.to_string();
+    let Some(draft) = invitation::draft(&state.pool, seat).await.map_err(database)? else {
+        return Ok(());
+    };
+    let token = crypto::new_token().map_err(|_| "không sinh được token")?;
+    if !invitation::issue(&state.pool, seat, &draft.email, &token_hash(&token)).await.map_err(database)? {
+        return Ok(());
+    }
+    let body = format!(
+        "Chào {},\n\n{} mời bạn học lớp \"{}\". Mở liên kết sau để nhận chỗ, hiệu lực tối đa 14 ngày:\n\n\
+         {}/loi-moi#token={token}\n\nNếu bạn không biết lời mời này, hãy bỏ qua thư.",
+        one_line(&draft.full_name),
+        one_line(&draft.organization_name),
+        one_line(&draft.class_title),
+        state.config.app_origin
+    );
+    let name = format!("{}-{}", job.id, &token_name(&token));
+    deliver(state, name, draft.email, "Lời mời tham gia khóa học", body).await
 }
 
 fn one_line(value: &str) -> String {

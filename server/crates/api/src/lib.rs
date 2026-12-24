@@ -13,12 +13,16 @@ mod crypto;
 mod evidence;
 mod exam;
 mod ids;
+mod import;
 mod input;
+mod invitation;
 mod jobs;
 mod limit;
 mod marking;
 mod me;
 mod mfa;
+mod order;
+mod organization;
 mod origin;
 mod paging;
 mod password;
@@ -26,6 +30,7 @@ mod problem;
 mod registration;
 mod release;
 mod scorm;
+mod seat;
 mod totp;
 
 use std::{path::PathBuf, sync::Arc};
@@ -120,6 +125,23 @@ pub fn router(state: AppState) -> Router {
         .route("/registrations", get(registration::list))
         .route("/registrations/{registration_id}", put(registration::update))
         .route("/registrations/{registration_id}/enroll", post(registration::enroll))
+        .route("/orders", get(order::list).post(order::create))
+        .route("/orders/{order_id}", get(order::detail).put(order::update))
+        .route("/orders/{order_id}/status", put(order::set_status))
+        .route("/orders/{order_id}/report.xlsx", get(order::report))
+        // Tới 5000 người một lần.
+        .route("/orders/{order_id}/seats", get(seat::list).post(seat::assign).layer(DefaultBodyLimit::max(2 * 1024 * 1024)))
+        .route(
+            "/orders/{order_id}/import-preview",
+            post(seat::preview_import).layer(DefaultBodyLimit::max(import::MAX_BYTES)),
+        )
+        .route("/seats/{seat_id}/assignee", put(seat::replace).delete(seat::release))
+        .route("/seats/{seat_id}/invitation", post(seat::resend))
+        .route("/invitations/lookup", post(invitation::lookup))
+        .route("/invitations/accept", post(invitation::accept))
+        .route("/organizations", get(organization::list).post(organization::create))
+        .route("/organizations/{organization_id}", get(organization::detail).put(organization::update))
+        .route("/organizations/{organization_id}/representatives", put(organization::set_representatives))
         .route("/admin/courses", get(course::list))
         .route("/admin/courses/{course_id}/listing", get(course::listing).put(course::save))
         .route("/me/enrollments/{enrollment_id}", get(me::detail))
