@@ -5,14 +5,12 @@ use http_body_util::BodyExt;
 use lms_integrations::storage::Storage;
 use lms_scorm::{Limits, Rejection, Unpacker};
 use lms_store::{PgPool, scorm};
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::utf8_percent_encode;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::{AppState, Problem, auth::CurrentUser, content, ids::Ids};
-
-const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
+use crate::{AppState, Problem, auth::CurrentUser, content::{self, SEGMENT}, ids::Ids};
 
 #[derive(Serialize)]
 pub struct Imported {

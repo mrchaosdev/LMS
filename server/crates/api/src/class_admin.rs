@@ -57,10 +57,8 @@ pub async fn update(
     if ends_on < starts_on {
         return Err(invalid("endsOn", "Ngày kết thúc phải từ ngày bắt đầu trở đi."));
     }
+    // Để trống chỉ quản trị được, `store` kiểm.
     let coordinator_emails = emails(&input.coordinator_emails, "coordinatorEmails")?;
-    if coordinator_emails.is_empty() {
-        return Err(invalid("coordinatorEmails", "Lớp cần ít nhất một điều phối viên."));
-    }
     let new = class_admin::Update {
         version: input.version,
         title: text(&input.title, 1, 200, "title", "Tên lớp từ 1 đến 200 ký tự.")?.to_owned(),

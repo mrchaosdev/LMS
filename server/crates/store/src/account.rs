@@ -44,6 +44,14 @@ pub async fn is_admin(pool: &PgPool, user_id: Uuid) -> Result<bool, StoreError> 
     }
 }
 
+pub(crate) async fn admin(db: &mut PgConnection, user_id: Uuid) -> Result<bool, StoreError> {
+    match require_admin(db, user_id).await {
+        Ok(()) => Ok(true),
+        Err(StoreError::NotFound) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 /// Không phải quản trị thì `NotFound`.
 pub(crate) async fn require_admin(db: &mut PgConnection, user_id: Uuid) -> Result<(), StoreError> {
     let admin: bool =

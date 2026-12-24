@@ -124,26 +124,40 @@ impl TestApp {
 
     /// Khóa học, phiên bản đã xuất bản và một lớp.
     pub async fn class(&self) -> TestClass {
+        let (course_id, version_id) = self.draft_course().await;
+        self.publish_class(course_id, version_id).await
+    }
+
+    /// Khóa học và bản nháp số 1. Bài, đề và điều kiện phải thêm trước `publish_class`.
+    pub async fn draft_course(&self) -> (Uuid, Uuid) {
         let tag = Uuid::new_v4().simple().to_string();
         let course_id: Uuid = sqlx::query_scalar("insert into courses (code, title) values ($1, 'Khóa thử') returning id")
             .bind(&tag)
             .fetch_one(&self.pool)
             .await
             .expect("tạo khóa học");
-        let version_id: Uuid = sqlx::query_scalar(
-            "insert into course_versions (course_id, number, status, published_at)
-             values ($1, 1, 'published', now()) returning id",
-        )
-        .bind(course_id)
-        .fetch_one(&self.pool)
-        .await
-        .expect("tạo phiên bản");
+        let version_id: Uuid =
+            sqlx::query_scalar("insert into course_versions (course_id, number) values ($1, 1) returning id")
+                .bind(course_id)
+                .fetch_one(&self.pool)
+                .await
+                .expect("tạo phiên bản");
+        (course_id, version_id)
+    }
+
+    /// Xuất bản bản nháp và mở một lớp.
+    pub async fn publish_class(&self, course_id: Uuid, version_id: Uuid) -> TestClass {
+        sqlx::query("update course_versions set status = 'published', published_at = now() where id = $1")
+            .bind(version_id)
+            .execute(&self.pool)
+            .await
+            .expect("xuất bản");
         let class_id: Uuid = sqlx::query_scalar(
             "insert into classes (version_id, code, title, capacity, starts_on, ends_on)
              values ($1, $2, 'Lớp thử', 100, current_date, current_date + 30) returning id",
         )
         .bind(version_id)
-        .bind(&tag)
+        .bind(Uuid::new_v4().simple().to_string())
         .fetch_one(&self.pool)
         .await
         .expect("tạo lớp");

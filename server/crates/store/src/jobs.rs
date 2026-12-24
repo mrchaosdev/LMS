@@ -14,6 +14,8 @@ pub const REGISTRATION_RECEIVED: &str = "registration_received";
 pub const SEAT_INVITATION: &str = "seat_invitation";
 /// `payload`: `{enrollment_id, event, startsAt?, endsAt?, venue?}`.
 pub const CLASS_NOTICE: &str = "class_notice";
+/// `payload`: `{version_id, user_id, published, comment}`.
+pub const VERSION_REVIEWED: &str = "version_reviewed";
 pub const MAX_TRIES: i32 = 8;
 
 #[derive(sqlx::FromRow)]

@@ -22,6 +22,11 @@ impl Problem {
         self.fields.push((field.into(), message));
         self
     }
+    /// Như `with_field` khi tên trường phụ thuộc vị trí.
+    pub fn with_key(mut self, key: String, message: &'static str) -> Self {
+        self.fields.push((key.into(), message));
+        self
+    }
     pub const fn unauthenticated() -> Self {
         Self::new(StatusCode::UNAUTHORIZED, "unauthenticated", "Phiên đã hết hạn. Đăng nhập lại để tiếp tục.")
     }
@@ -75,6 +80,17 @@ impl From<StoreError> for Problem {
             StoreError::NotFound => Self::new(StatusCode::NOT_FOUND, "not_found", "Không tìm thấy nội dung này."),
             StoreError::Conflict => Self::conflict(),
             StoreError::Invalid { field, message } => Self::invalid().with_field(field, message),
+            StoreError::Field(key, message) => Self::invalid().with_key(key, message),
+            StoreError::Forbidden => Self::forbidden(),
+            StoreError::VersionLocked => {
+                Self::new(StatusCode::CONFLICT, "version_locked", "Phiên bản đã gửi duyệt hoặc đã xuất bản, không sửa được.")
+            }
+            StoreError::VersionIncomplete => {
+                Self::new(StatusCode::UNPROCESSABLE_ENTITY, "version_incomplete", "Phiên bản còn chỗ thiếu.")
+            }
+            StoreError::QuestionLocked => {
+                Self::new(StatusCode::CONFLICT, "question_locked", "Câu hỏi đã dùng, không sửa được.")
+            }
             StoreError::AttemptClosed => Self::new(StatusCode::CONFLICT, "attempt_closed", "Bài đã nộp, không sửa được nữa."),
             StoreError::DeadlinePassed => Self::new(StatusCode::CONFLICT, "deadline_passed", "Đã hết giờ làm bài."),
             StoreError::NoAttemptsLeft => Self::new(StatusCode::CONFLICT, "no_attempts_left", "Bạn đã hết lượt làm bài."),

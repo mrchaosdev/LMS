@@ -8,6 +8,7 @@ use axum::{
 };
 use hmac::{Hmac, KeyInit, Mac};
 use lms_integrations::storage::Storage;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::Sha256;
 use time::OffsetDateTime;
 use tower::ServiceExt;
@@ -16,6 +17,8 @@ use tower_http::services::ServeFile;
 use crate::{AppConfig, AppState, Problem};
 
 const LINK_SECONDS: i64 = 4 * 3600;
+/// Ký tự giữ nguyên trong một đoạn đường dẫn.
+pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
 
 pub fn content_router(state: AppState) -> Router {
     Router::new()
@@ -36,6 +39,11 @@ pub(crate) fn signed_base(config: &AppConfig, prefix: &str) -> Result<String, Pr
     let mac = mac(&config.link_key, expires, prefix).ok_or_else(|| Problem::internal("khóa ký sai độ dài"))?;
     let signature: String = mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect();
     Ok(format!("{}/p/{expires}.{signature}/{prefix}/", config.content_origin))
+}
+
+/// Như `signed_base`, trỏ thẳng tới một tệp của tiền tố.
+pub(crate) fn signed_file(config: &AppConfig, prefix: &str, name: &str) -> Result<String, Problem> {
+    Ok(format!("{}{}", signed_base(config, prefix)?, utf8_percent_encode(name, SEGMENT)))
 }
 
 fn link_ok(key: &[u8; 32], link: &str, prefix: &str, now: i64) -> bool {

@@ -8,13 +8,12 @@ use super::support::TestApp;
 #[tokio::test]
 async fn someone_elses_exam_is_not_found() {
     let app = TestApp::new().await;
-    let class = app.class().await;
+    let (course_id, version_id) = app.draft_course().await;
     let (owner, other) = (app.user().await, app.user().await);
-    let enrollment = app.enroll(&class, &owner).await;
     let exam: Uuid = sqlx::query_scalar(
         "insert into exams (version_id, title, duration_minutes, pass_percent) values ($1, 'Đề', 30, 60) returning id",
     )
-    .bind(class.version_id)
+    .bind(version_id)
     .fetch_one(&app.pool)
     .await
     .expect("tạo đề");
@@ -22,7 +21,7 @@ async fn someone_elses_exam_is_not_found() {
         "insert into questions (course_id, kind, topic, difficulty, prompt, options, answer_key)
          values ($1, 'single', 'chung', 1, '{}', '[]', '[\"a\"]') returning id",
     )
-    .bind(class.course_id)
+    .bind(course_id)
     .fetch_one(&app.pool)
     .await
     .expect("tạo câu hỏi");
@@ -32,6 +31,8 @@ async fn someone_elses_exam_is_not_found() {
         .execute(&app.pool)
         .await
         .expect("gắn câu hỏi");
+    let class = app.publish_class(course_id, version_id).await;
+    let enrollment = app.enroll(&class, &owner).await;
 
     let start = format!("/api/exams/{exam}/attempts");
     let body = json!({ "enrollmentId": enrollment });

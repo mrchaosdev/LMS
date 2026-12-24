@@ -1,6 +1,6 @@
 //! Chạy việc nền. Thêm loại mới: thêm vào `KINDS` và một nhánh trong `run`.
 use lms_integrations::mail::{self, Mail};
-use lms_store::{StoreError, certificate, class_admin, invitation, jobs, password, registration};
+use lms_store::{StoreError, certificate, class_admin, invitation, jobs, password, registration, review};
 use uuid::Uuid;
 
 use crate::{AppState, auth::token_hash, crypto, release::verify_url};
@@ -12,6 +12,7 @@ const KINDS: &[&str] = &[
     jobs::REGISTRATION_RECEIVED,
     jobs::SEAT_INVITATION,
     jobs::CLASS_NOTICE,
+    jobs::VERSION_REVIEWED,
 ];
 const BATCH: usize = 50;
 
@@ -39,6 +40,7 @@ async fn run(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         jobs::REGISTRATION_RECEIVED => registration_mail(state, job).await,
         jobs::SEAT_INVITATION => invitation_mail(state, job).await,
         jobs::CLASS_NOTICE => class_mail(state, job).await,
+        jobs::VERSION_REVIEWED => review_mail(state, job).await,
         _ => Err("loại việc không biết".into()),
     }
 }
@@ -156,6 +158,29 @@ async fn class_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
         state.config.app_origin
     );
     deliver(state, format!("{}-class", job.id), notice.email, subject, body).await
+}
+
+async fn review_mail(state: &AppState, job: &jobs::Job) -> Result<(), String> {
+    let id = |name: &str| job.payload[name].as_str().and_then(|v| v.parse::<Uuid>().ok()).ok_or(format!("payload thiếu {name}"));
+    let found = review::notice(&state.pool, id("user_id")?, id("version_id")?).await.map_err(|e| e.to_string())?;
+    let Some(notice) = found else { return Ok(()) };
+    let (subject, what) = if job.payload["published"].as_bool().unwrap_or_default() {
+        ("Phiên bản đã được xuất bản", "đã được duyệt và xuất bản")
+    } else {
+        ("Phiên bản được trả lại", "được trả lại để sửa")
+    };
+    let comment = match job.payload["comment"].as_str() {
+        Some(comment) => format!("\n\nLời người duyệt:\n{comment}"),
+        None => String::new(),
+    };
+    let body = format!(
+        "Chào {},\n\nPhiên bản {} của khóa \"{}\" {what}.{comment}\n\nXem tại {}",
+        one_line(&notice.full_name),
+        notice.number,
+        one_line(&notice.course_title),
+        state.config.app_origin
+    );
+    deliver(state, format!("{}-review", job.id), notice.email, subject, body).await
 }
 
 fn one_line(value: &str) -> String {

@@ -18,14 +18,13 @@ struct Exam {
 /// Đề có câu một lựa chọn (1 điểm), câu nhiều lựa chọn (2 điểm) và tùy chọn một câu tự luận.
 async fn setup(max_attempts: i32, written: bool) -> Exam {
     let app = TestApp::new().await;
-    let class = app.class().await;
+    let (course_id, version_id) = app.draft_course().await;
     let user = app.user().await;
-    let enrollment = app.enroll(&class, &user).await;
     let id: Uuid = sqlx::query_scalar(
         "insert into exams (version_id, title, duration_minutes, pass_percent, max_attempts)
          values ($1, 'Đề thử', 30, 60, $2) returning id",
     )
-    .bind(class.version_id)
+    .bind(version_id)
     .bind(max_attempts)
     .fetch_one(&app.pool)
     .await
@@ -39,7 +38,7 @@ async fn setup(max_attempts: i32, written: bool) -> Exam {
             "insert into questions (course_id, kind, topic, difficulty, prompt, options, answer_key)
              values ($1, $2::question_kind, 'chung', 1, $3, $4, $5) returning id",
         )
-        .bind(class.course_id)
+        .bind(course_id)
         .bind(kind)
         .bind(json!({ "text": "Câu hỏi" }))
         .bind(json!([{ "id": "a", "text": "A", "correct": true }, { "id": "b", "text": "B" }]))
@@ -56,6 +55,8 @@ async fn setup(max_attempts: i32, written: bool) -> Exam {
             .await
             .expect("gắn câu hỏi");
     }
+    let class = app.publish_class(course_id, version_id).await;
+    let enrollment = app.enroll(&class, &user).await;
     Exam { app, class, user, enrollment, id }
 }
 

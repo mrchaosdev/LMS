@@ -3,6 +3,7 @@ mod account;
 mod admin;
 mod attempt;
 mod auth;
+mod authoring;
 mod background;
 mod catalog;
 mod class;
@@ -19,6 +20,7 @@ mod import;
 mod input;
 mod invitation;
 mod jobs;
+mod lesson;
 mod limit;
 mod marking;
 mod me;
@@ -31,13 +33,14 @@ mod password;
 mod problem;
 mod registration;
 mod release;
+mod review;
 mod scorm;
 mod seat;
 mod totp;
 
 use std::{path::PathBuf, sync::Arc};
 
-use axum::{Router, extract::{DefaultBodyLimit, FromRef, State}, http::StatusCode, middleware, routing::{get, post, put}};
+use axum::{Router, extract::{DefaultBodyLimit, FromRef, State}, http::StatusCode, middleware, routing::{delete, get, post, put}};
 use lms_store::PgPool;
 
 pub use background::spawn_background;
@@ -162,6 +165,29 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/courses", get(course::list))
         .route("/admin/courses/{course_id}/listing", get(course::listing).put(course::save))
         .route("/me/enrollments/{enrollment_id}", get(me::detail))
+        .route("/courses", post(authoring::create_course))
+        .route("/courses/{course_id}", get(authoring::workspace))
+        .route("/courses/{course_id}/owner", put(authoring::set_owner))
+        .route("/courses/{course_id}/draft", post(authoring::create_draft))
+        .route("/course-reviews", get(authoring::reviews))
+        .route("/course-versions/{version_id}", get(authoring::version).delete(authoring::delete_draft))
+        .route("/course-versions/{version_id}/outline", put(authoring::save_outline))
+        .route("/course-versions/{version_id}/criteria", put(authoring::save_criteria))
+        .route("/course-versions/{version_id}/lessons", post(lesson::add))
+        // Cả bài tối đa 1 MB, chừa thêm cho phần còn lại của thân.
+        .route(
+            "/lessons/{lesson_id}",
+            get(lesson::get).put(lesson::save).delete(lesson::remove).layer(DefaultBodyLimit::max(1536 * 1024)),
+        )
+        .route("/lessons/{lesson_id}/copy", post(lesson::copy))
+        .route("/course-versions/{version_id}/check", get(review::check))
+        .route("/course-versions/{version_id}/changes", get(review::changes))
+        .route("/course-versions/{version_id}/submission", post(review::submit))
+        .route("/course-versions/{version_id}/submission", delete(review::withdraw))
+        .route("/course-versions/{version_id}/review", post(review::decide))
+        .route("/course-versions/{version_id}/archive", post(review::archive))
+        .route("/course-versions/{version_id}/comments", get(review::comments).post(review::add_comment))
+        .route("/review-comments/{comment_id}/resolution", put(review::resolve_comment))
         // Gói đọc theo luồng, tự giới hạn 500 MB trong handler.
         .route("/scorm/packages", post(scorm::import).layer(DefaultBodyLimit::disable()))
         .route(

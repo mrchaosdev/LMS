@@ -136,3 +136,22 @@ macro_rules! sees_organization {
         )
     };
 }
+
+/// Người gọi (`$1`) sửa được khóa `c`: quản trị, hoặc chủ khóa còn vai trò `course_owner`.
+macro_rules! manages {
+    () => {
+        concat!(
+            "(", is_admin!(),
+            " or (c.owner_id = $1 and exists (select 1 from memberships o
+                  where o.user_id = $1 and o.role = 'course_owner' and o.organization_id is null)))"
+        )
+    };
+}
+
+/// Người gọi duyệt được khóa `c` vì là chủ của khóa khác. Quản trị đã nằm trong `manages`.
+macro_rules! reviews_course {
+    () => {
+        "(c.owner_id is distinct from $1 and exists (select 1 from memberships rv
+           where rv.user_id = $1 and rv.role = 'course_owner' and rv.organization_id is null))"
+    };
+}

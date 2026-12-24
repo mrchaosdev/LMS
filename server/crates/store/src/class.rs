@@ -12,7 +12,8 @@ macro_rules! summary {
         concat!(
             "jsonb_build_object('id', cl.id, 'code', cl.code, 'title', cl.title, 'kind', cl.kind,
                'accessDays', cl.access_days, 'startsOn', cl.starts_on, 'endsOn', cl.ends_on, 'capacity', cl.capacity,
-               'cancelled', cl.cancelled_at is not null,
+               'cancelled', cl.cancelled_at is not null, 'versionId', cl.version_id,
+               'courseId', (select cv.course_id from course_versions cv where cv.id = cl.version_id),
                'courseTitle', (select co.title from course_versions cv join courses co on co.id = cv.course_id
                                where cv.id = cl.version_id),
                'myRoles', case when ",
@@ -62,15 +63,23 @@ pub struct Filter<'a> {
     pub term: &'a str,
     pub status: Option<&'a str>,
     pub kind: Option<&'a str>,
+    pub version_id: Option<Uuid>,
+    pub course_id: Option<Uuid>,
 }
 
-/// Lớp người gọi phụ trách (quản trị: mọi lớp), bắt đầu gần nhất trước.
+/// Lớp người gọi phụ trách (quản trị và tài chính: mọi lớp), bắt đầu gần nhất trước.
+/// Tài chính chỉ đọc danh sách: `myRoles` rỗng và `detail` vẫn là `NotFound`.
 pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging) -> Result<Value, StoreError> {
     Ok(sqlx::query_scalar(listing!(
         concat!(
-            "select cl.id, cl.starts_on from classes cl where ",
+            "select cl.id, cl.starts_on from classes cl where (",
             is_staff!("cl.id", ""),
-            " and ",
+            " or exists (select 1 from memberships f where f.user_id = $1 and f.role = 'finance'
+                          and f.organization_id is null))
+              and ($7::uuid is null or cl.version_id = $7)
+              and ($8::uuid is null or exists (select 1 from course_versions fv
+                                               where fv.id = cl.version_id and fv.course_id = $8))
+              and ",
             contains_text!(
                 "cl.code || ' ' || cl.title || ' ' || (select c.title from course_versions v join courses c on c.id = v.course_id where v.id = cl.version_id)",
                 "$2"
@@ -93,6 +102,8 @@ pub async fn list(pool: &PgPool, actor: Uuid, filter: &Filter<'_>, page: Paging)
     .bind(filter.status)
     .bind(page.limit)
     .bind(page.offset)
+    .bind(filter.version_id)
+    .bind(filter.course_id)
     .fetch_one(pool)
     .await?)
 }

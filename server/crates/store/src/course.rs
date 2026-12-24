@@ -5,17 +5,6 @@ use uuid::Uuid;
 
 use crate::{Paging, StoreError, audit};
 
-/// Người gọi (`$1`) sửa được khóa `c`.
-macro_rules! manages {
-    () => {
-        concat!(
-            "(", is_admin!(),
-            " or (c.owner_id = $1 and exists (select 1 from memberships o
-                  where o.user_id = $1 and o.role = 'course_owner' and o.organization_id is null)))"
-        )
-    };
-}
-
 pub struct Filter<'a> {
     pub term: &'a str,
     pub field: Option<&'a str>,

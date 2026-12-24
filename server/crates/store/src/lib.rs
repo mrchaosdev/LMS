@@ -6,10 +6,13 @@ pub mod account;
 pub mod admin;
 pub mod attempt;
 pub mod audit;
+mod authoring;
 pub mod catalog;
 pub mod certificate;
 pub mod class;
 pub mod class_admin;
+pub mod comment;
+pub mod compare;
 pub mod console;
 pub mod course;
 pub mod enrollment;
@@ -19,6 +22,7 @@ pub mod grading;
 pub mod idempotency;
 pub mod invitation;
 pub mod jobs;
+pub mod lesson;
 pub mod marking;
 pub mod me;
 pub mod mfa;
@@ -29,11 +33,14 @@ pub mod profile;
 pub mod rate;
 pub mod registration;
 pub mod release;
+pub mod review;
 pub mod scorm;
 pub mod seat;
 pub mod session;
 pub mod staff;
 pub mod transfer;
+pub mod version;
+pub mod workspace;
 
 pub use sqlx::PgPool;
 
@@ -79,6 +86,19 @@ pub enum StoreError {
     /// Lỗi theo từng người trong danh sách gửi lên: (vị trí từ 0, câu lỗi).
     #[error("danh sách không hợp lệ")]
     People(Vec<(usize, &'static str)>),
+    /// Thấy được nhưng không được làm việc này.
+    #[error("không được phép")]
+    Forbidden,
+    /// Bản đã gửi duyệt hoặc đã xuất bản.
+    #[error("phiên bản đã khóa")]
+    VersionLocked,
+    #[error("phiên bản còn chỗ thiếu")]
+    VersionIncomplete,
+    #[error("câu hỏi đã dùng")]
+    QuestionLocked,
+    /// Một trường mà tên phụ thuộc vị trí, ví dụ `blocks.2.assetId`.
+    #[error("dữ liệu không hợp lệ: {0}")]
+    Field(String, &'static str),
     #[error(transparent)]
     Database(sqlx::Error),
 }
@@ -95,9 +115,12 @@ impl From<sqlx::Error> for StoreError {
             Some("LM012") => Self::Conflict,
             Some("LM013") => Self::EnrollmentExpired,
             Some("LM014") => Self::ClassCancelled,
-            // Chỉ cho thêm mới, nội dung đã xuất bản, số chỗ cố định, chưa có quyết định đạt,
+            Some("LM002" | "LM015") => Self::VersionLocked,
+            Some("LM016") => Self::QuestionLocked,
+            Some("LM017") => Self::Invalid { field: "blocks", message: "Tệp thuộc khóa khác." },
+            // Chỉ cho thêm mới, số chỗ cố định, chưa có quyết định đạt,
             // tự công bố thực hành, còn điều kiện chưa đạt: đều xung đột với dữ liệu hiện có.
-            Some("LM001" | "LM002" | "LM005" | "LM006" | "LM007" | "LM008") => Self::Conflict,
+            Some("LM001" | "LM005" | "LM006" | "LM007" | "LM008") => Self::Conflict,
             _ => Self::Database(e),
         }
     }

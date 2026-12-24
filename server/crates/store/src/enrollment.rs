@@ -37,6 +37,7 @@ pub async fn export_learners(
     pool: &PgPool,
     actor: Uuid,
     class_id: Uuid,
+    term: &str,
     state: Option<&str>,
 ) -> Result<(Vec<String>, audit::Rows), StoreError> {
     staff::require(&mut *pool.acquire().await?, actor, class_id, Role::Any).await?;
@@ -65,7 +66,7 @@ pub async fn export_learners(
     ))
     .bind(actor)
     .bind(class_id)
-    .bind("")
+    .bind(term)
     .bind(state)
     .bind(audit::EXPORT_FETCH)
     .fetch_all(pool)

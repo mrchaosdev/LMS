@@ -5,7 +5,7 @@ use time::Date;
 use uuid::Uuid;
 
 use crate::{
-    StoreError, audit, class, evidence, jobs,
+    StoreError, account, audit, class, evidence, jobs,
     staff::{self, Role},
 };
 
@@ -71,6 +71,10 @@ async fn staff_ids(
 pub async fn update(pool: &PgPool, actor: Uuid, class_id: Uuid, new: &Update) -> Result<Value, StoreError> {
     let mut tx = pool.begin().await?;
     let held = lock(&mut tx, actor, class_id).await?;
+    if new.coordinator_emails.is_empty() && !account::admin(&mut tx, actor).await? {
+        let message = "Lớp cần ít nhất một điều phối viên.";
+        return Err(StoreError::Invalid { field: "coordinatorEmails", message });
+    }
     if held.version != new.version {
         return Err(StoreError::Conflict);
     }

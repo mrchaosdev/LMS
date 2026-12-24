@@ -24,11 +24,14 @@ use crate::{
 };
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ListParams {
     q: Option<String>,
     status: Option<String>,
     kind: Option<String>,
     state: Option<String>,
+    version_id: Option<String>,
+    course_id: Option<String>,
 }
 
 type Params = Result<Query<ListParams>, QueryRejection>;
@@ -55,8 +58,17 @@ pub async fn list(
         term: term(params.q.as_deref())?,
         status: choice(params.status.as_deref(), &["upcoming", "running", "ended"], "status")?,
         kind: choice(params.kind.as_deref(), &["scheduled", "self_paced"], "kind")?,
+        version_id: optional_id(params.version_id.as_deref(), "versionId")?,
+        course_id: optional_id(params.course_id.as_deref(), "courseId")?,
     };
     Ok(page.respond(class::list(&pool, user, &filter, page.window()).await?))
+}
+
+/// Bộ lọc theo mã; rỗng là không lọc.
+fn optional_id(raw: Option<&str>, field: &'static str) -> Result<Option<Uuid>, Problem> {
+    raw.filter(|v| !v.is_empty())
+        .map(|v| v.parse().map_err(|_| Problem::invalid().with_field(field, "Mã sai dạng.")))
+        .transpose()
 }
 
 pub async fn detail(
@@ -173,7 +185,8 @@ pub async fn export_learners(
 ) -> Result<Response, Problem> {
     let Query(params) = params.map_err(|_| Problem::invalid())?;
     let state = choice(params.state.as_deref(), LEARNER_STATES, "state")?;
-    let (criteria, rows) = enrollment::export_learners(&pool, user, class_id, state).await?;
+    let q = term(params.q.as_deref())?;
+    let (criteria, rows) = enrollment::export_learners(&pool, user, class_id, q, state).await?;
     let mut titles = export::titles(&["Họ tên", "Email", "Tổ chức", "Trạng thái", "Mã chứng chỉ", "Hạn học"]);
     titles.extend(criteria);
     export::table("hoc-vien", titles, rows).await
