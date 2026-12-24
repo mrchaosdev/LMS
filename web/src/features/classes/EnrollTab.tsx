@@ -6,7 +6,7 @@ import { api, ApiError, errorText } from "@/shared/lib/api";
 import type { ClassDetail } from "@/shared/lib/types";
 import { Button } from "@/shared/ui/Button";
 import { TextArea } from "@/shared/ui/TextArea";
-import { parseList } from "./parseList";
+import { parseList } from "@/shared/lib/parseList";
 import { classKey, learnersKey } from "./queries";
 
 export function EnrollTab({ detail }: { detail: ClassDetail }) {

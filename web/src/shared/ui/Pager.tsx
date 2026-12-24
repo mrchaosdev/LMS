@@ -34,7 +34,7 @@ export function Pager({ list }: Props) {
         {t("list.range", { from, to: Math.min(total, page * pageSize), total })}
       </p>
       {last > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button onClick={() => setPage(page - 1)} disabled={page <= 1}>
             {t("list.prev")}
           </Button>

@@ -26,8 +26,10 @@ type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; qui
 export async function api<T = void>(path: string, { method = "GET", body, quiet = false, signal, keepalive = false, idempotencyKey }: Options = {}): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin", headers: { Accept: "application/json, application/problem+json" } };
   if (body !== undefined) {
-    init.body = JSON.stringify(body);
-    init.headers = { ...init.headers, "Content-Type": "application/json" };
+    // File gửi nguyên khối, kiểu lấy theo Blob.
+    const file = body instanceof Blob;
+    init.body = file ? body : JSON.stringify(body);
+    init.headers = { ...init.headers, "Content-Type": file ? body.type : "application/json" };
   }
   if (idempotencyKey) init.headers = { ...init.headers, "Idempotency-Key": idempotencyKey };
   if (signal) init.signal = signal;
@@ -65,6 +67,6 @@ export function errorText(error: unknown): string {
   if (error instanceof NetworkError) return t("err.network");
   if (!(error instanceof ApiError)) return t("err.unknown");
   if (getLang() === "vi" && error.title) return error.title;
-  const known: ProblemCode[] = ["unauthenticated", "forbidden", "not_found", "invalid", "bad_credentials", "mfa_required", "rate_limited", "conflict", "unavailable", "class_full", "already_released", "enrollment_expired", "no_attempts_left", "attempt_closed", "deadline_passed"];
+  const known: ProblemCode[] = ["unauthenticated", "forbidden", "not_found", "invalid", "bad_credentials", "mfa_required", "rate_limited", "conflict", "unavailable", "class_full", "already_released", "enrollment_expired", "no_attempts_left", "attempt_closed", "deadline_passed", "not_enough_seats", "order_closed", "seat_in_use", "file_rejected", "class_cancelled"];
   return t(known.includes(error.code) ? (`err.code.${error.code}` as Key) : "err.code.other");
 }

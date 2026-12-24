@@ -24,6 +24,8 @@ export const staff = {
   "reg.saveNote": "Lưu ghi chú",
   "reg.decline": "Không học nữa",
   "reg.reopen": "Mở lại",
+  "reg.newOrder": "Tạo đơn đào tạo",
+  "reg.order": "Mở đơn {number}",
   "reg.class": "Ghi danh vào lớp",
   "reg.pickClass": "Chọn lớp",
   "reg.left": "còn {n} chỗ",

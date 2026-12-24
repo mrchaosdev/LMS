@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { t } from "@/shared/i18n";
 import { api, errorText } from "@/shared/lib/api";
 import type { Me } from "@/shared/lib/types";
@@ -11,7 +11,9 @@ import { useSetMe } from "./useSetMe";
 
 export function PasswordStep() {
   const setMe = useSetMe();
-  const [email, setEmail] = useState("");
+  // Vừa nhận thư mời: email được điền sẵn, không nằm trên địa chỉ.
+  const invited = (useLocation().state as { email?: string } | null)?.email;
+  const [email, setEmail] = useState(invited ?? "");
   const [password, setPassword] = useState("");
   const login = useMutation({
     mutationFn: () => api<Me>("/auth/login", { method: "POST", body: { email: email.trim(), password }, quiet: true }),

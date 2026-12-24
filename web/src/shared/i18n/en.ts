@@ -9,7 +9,8 @@ import { exam } from "./en/exam";
 import { home } from "./en/home";
 import { learning } from "./en/learning";
 import { list } from "./en/list";
+import { orders } from "./en/orders";
 import { staff } from "./en/staff";
 import type { Messages } from "./index";
 
-export const en: Messages = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff };
+export const en: Messages = { ...common, ...home, ...catalog, ...auth, ...admin, ...evidence, ...classes, ...learning, ...exam, ...certificates, ...list, ...staff, ...orders };

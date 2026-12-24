@@ -4,15 +4,15 @@ import { Link } from "react-router";
 import { formatDate, formatTime, t } from "@/shared/i18n";
 import { api, errorText } from "@/shared/lib/api";
 import type { ClassSummary, Page } from "@/shared/lib/types";
-import { Button } from "@/shared/ui/Button";
+import { Button, buttonClass } from "@/shared/ui/Button";
 import { Select } from "@/shared/ui/Select";
 import { TextArea } from "@/shared/ui/TextArea";
 import type { Registration, RegistrationStatus } from "./types";
 
-type Props = { row: Registration; canEnroll: boolean; onDone: (notice: string) => void };
+type Props = { row: Registration; canEnroll: boolean; canOrder: boolean; onDone: (notice: string) => void };
 
 /** Gọi cho người đăng ký, ghi lại, rồi ghi danh vào lớp. Xong việc này thì danh sách tự bớt. */
-export function RegistrationPanel({ row: r, canEnroll, onDone }: Props) {
+export function RegistrationPanel({ row: r, canEnroll, canOrder, onDone }: Props) {
   const client = useQueryClient();
   const [note, setNote] = useState(r.staffNote);
   const [classId, setClassId] = useState(r.classId ?? "");
@@ -113,8 +113,29 @@ export function RegistrationPanel({ row: r, canEnroll, onDone }: Props) {
               )}
             </div>
           )}
-          {!personal && <p className="border-t border-line pt-4 text-table">{t("reg.companyNote")}</p>}
         </>
+      )}
+      {!personal && (
+        <div className="grid gap-2 border-t border-line pt-4">
+          {r.orderId ? (
+            <Link to={`/don/${r.orderId}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+              {t("reg.order", { number: r.orderNumber ?? "" })}
+            </Link>
+          ) : (
+            <>
+              {canOrder && r.status !== "declined" && (
+                <Link
+                  to={`/don/moi?dangky=${r.id}`}
+                  state={{ company: r.company, courseTitle: r.courseTitle, seats: r.seats, reference: r.reference }}
+                  className={buttonClass("cta")}
+                >
+                  {t("reg.newOrder")}
+                </Link>
+              )}
+              <p className="text-table">{t("reg.companyNote")}</p>
+            </>
+          )}
+        </div>
       )}
       {error && (
         <p role="alert" className="font-semibold text-bad">

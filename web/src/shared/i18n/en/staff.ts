@@ -26,6 +26,8 @@ export const staff: Record<keyof typeof vi, string> = {
   "reg.saveNote": "Save note",
   "reg.decline": "Not going ahead",
   "reg.reopen": "Reopen",
+  "reg.newOrder": "Create training order",
+  "reg.order": "Open order {number}",
   "reg.class": "Enrol in class",
   "reg.pickClass": "Choose a class",
   "reg.left": "{n} seats left",

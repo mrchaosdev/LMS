@@ -19,8 +19,8 @@ function Shell({ me }: { me: Me }) {
   const roles = [...new Set(me.roles.map((r) => r.role))].filter((r) => NAV[r].length > 0).sort((a, b) => Number(b === "admin") - Number(a === "admin"));
   const active = picked && owns(picked, pathname) ? picked : (roles.find((r) => owns(r, pathname)) ?? picked ?? roles[0]);
   const title = titleFor(pathname);
-  // Lớp học và trang học viên tự vẽ dải tên của mình (PageBand).
-  const ownBand = /^\/(hoc($|\/)|lop\/.)/.test(pathname);
+  // Lớp học, đơn và trang học viên tự vẽ dải tên của mình (PageBand).
+  const ownBand = /^\/(hoc($|\/)|lop\/.|don\/.)/.test(pathname);
   const change = (role: Role) => {
     setPicked(role);
     const home = NAV[role][0];

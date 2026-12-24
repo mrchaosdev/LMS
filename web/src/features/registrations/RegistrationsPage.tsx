@@ -17,6 +17,7 @@ export function RegistrationsPage() {
   const [params, setParams] = useSearchParams();
   const { data: me } = useMe();
   const canEnroll = me?.roles.some((r) => r.role === "coordinator" || r.role === "admin") ?? false;
+  const canOrder = me?.roles.some((r) => r.role === "finance" || r.role === "admin") ?? false;
   const list = useList<Registration>(["registrations"], "/registrations", { filters: ["q", "status", "kind"] });
   const [notice, setNotice] = useState("");
   const picked = params.get("dk") ?? undefined;
@@ -34,6 +35,7 @@ export function RegistrationsPage() {
       key={`${selected.id}-${selected.version}`}
       row={selected}
       canEnroll={canEnroll}
+      canOrder={canOrder}
       onDone={setNotice}
     />
   );
