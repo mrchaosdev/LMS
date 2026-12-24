@@ -1,0 +1,15 @@
+[package]
+name = "lms-scorm"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lms-domain.workspace = true
+percent-encoding.workspace = true
+quick-xml.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

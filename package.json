@@ -2,10 +2,16 @@
   "name": "lms",
   "private": true,
   "type": "module",
-  "workspaces": ["web", "scorm/player"],
+  "workspaces": [
+    "web",
+    "scorm/player"
+  ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev": "npm run dev -w web",
     "build": "npm run build -w web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

@@ -1,0 +1,441 @@
+-- LMS: lược đồ PostgreSQL 16. Nguồn sự thật cho dữ liệu.
+-- Chỉ phiên chính được sửa, ở bước `contract`. Thời gian lưu UTC, tiền là số nguyên VND.
+-- Ký hiệu [GDx] cho biết giai đoạn bắt đầu dùng bảng.
+
+create type role_kind        as enum ('learner','instructor','coordinator','course_owner','employer','finance','admin');
+create type version_status   as enum ('draft','in_review','published','archived');
+create type criterion_kind   as enum ('lessons','attendance','practical','exam','manual');
+create type evidence_status  as enum ('met','missing','failed','exempt');
+create type attempt_status   as enum ('in_progress','submitted','graded');
+create type question_kind    as enum ('single','multiple','written');
+create type seat_state       as enum ('unassigned','invited','learning','completed');
+create type order_status     as enum ('quoted','confirmed','paid','cancelled','refunded');
+create type payment_status   as enum ('received','matched','refunded');
+create type cert_status      as enum ('valid','withdrawn','replaced');
+
+-- ---------- Tài khoản [GD0: users, sessions] [GD1: còn lại]
+create table organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (btrim(name) <> ''),
+  tax_code text unique,
+  created_at timestamptz not null default now()
+);
+create table users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null check (position('@' in email) > 1),
+  full_name text not null check (btrim(full_name) <> ''),
+  password_hash text,
+  mfa_secret_encrypted bytea,
+  disabled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index users_email_key on users (lower(email));
+-- organization_id null nghĩa là vai trò nội bộ TÜV NORD.
+create table memberships (
+  user_id uuid not null references users on delete cascade,
+  organization_id uuid references organizations on delete cascade,
+  role role_kind not null,
+  unique nulls not distinct (user_id, organization_id, role),
+  check (role <> 'employer' or organization_id is not null),
+  check (role in ('employer','learner') or organization_id is null)
+);
+-- Chỉ lưu SHA-256 của token, không lưu token.
+create table sessions (
+  token_hash bytea primary key check (octet_length(token_hash) = 32),
+  user_id uuid not null references users on delete cascade,
+  mfa_at timestamptz,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index sessions_user_idx on sessions (user_id);
+
+-- ---------- Nội dung [GD0: tối thiểu] [GD3: soạn bài]
+create table courses (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  title text not null,
+  owner_id uuid references users,
+  created_at timestamptz not null default now()
+);
+create table course_versions (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references courses,
+  number int not null check (number > 0),
+  status version_status not null default 'draft',
+  published_at timestamptz,
+  published_by uuid references users,
+  unique (course_id, number),
+  check ((status in ('published','archived')) = (published_at is not null))
+);
+create table scorm_packages (
+  id uuid primary key default gen_random_uuid(),
+  sha256 bytea not null unique check (octet_length(sha256) = 32),
+  title text not null,
+  storage_prefix text not null unique,
+  launch_href text not null,
+  unpacked_bytes bigint not null check (unpacked_bytes > 0),
+  uploaded_by uuid not null references users,
+  created_at timestamptz not null default now()
+);
+create table lessons (
+  id uuid primary key default gen_random_uuid(),
+  version_id uuid not null references course_versions,
+  chapter text not null,
+  position int not null check (position > 0),
+  title text not null,
+  required boolean not null default true,
+  -- Bài tự soạn: mảng khối {id, type, data}. Bài SCORM: trỏ tới gói.
+  blocks jsonb,
+  scorm_package_id uuid references scorm_packages,
+  row_version int not null default 1,
+  unique (version_id, position) deferrable initially deferred,
+  check (num_nonnulls(blocks, scorm_package_id) = 1),
+  check (blocks is null or jsonb_typeof(blocks) = 'array')
+);
+create table criteria (
+  id uuid primary key default gen_random_uuid(),
+  version_id uuid not null references course_versions,
+  position int not null,
+  label text not null,
+  kind criterion_kind not null,
+  required boolean not null default true,
+  config jsonb not null default '{}',
+  unique (version_id, position)
+);
+
+-- ---------- Lớp và bằng chứng [GD1]
+create table classes (
+  id uuid primary key default gen_random_uuid(),
+  version_id uuid not null references course_versions,
+  code text not null unique,
+  title text not null,
+  capacity int not null check (capacity > 0),
+  starts_on date not null,
+  ends_on date not null,
+  check (ends_on >= starts_on)
+);
+create table class_staff (
+  class_id uuid not null references classes on delete cascade,
+  user_id uuid not null references users,
+  role role_kind not null check (role in ('instructor','coordinator')),
+  primary key (class_id, user_id, role)
+);
+create table enrollments (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references classes,
+  user_id uuid not null references users,
+  organization_id uuid references organizations,
+  created_at timestamptz not null default now(),
+  unique (class_id, user_id)
+);
+create index enrollments_user_idx on enrollments (user_id);
+create index enrollments_org_idx on enrollments (organization_id);
+create table class_sessions (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references classes,
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  venue text,
+  join_url text,
+  check (ends_at > starts_at)
+);
+create table attendance (
+  session_id uuid not null references class_sessions,
+  enrollment_id uuid not null references enrollments,
+  present boolean not null,
+  recorded_by uuid not null references users,
+  recorded_at timestamptz not null default now(),
+  primary key (session_id, enrollment_id)
+);
+-- Chỉ thêm. Sửa bằng cách thêm dòng mới; dòng mới nhất có hiệu lực.
+create table evidence (
+  id bigint generated always as identity primary key,
+  enrollment_id uuid not null references enrollments,
+  criterion_id uuid not null references criteria,
+  status evidence_status not null,
+  detail jsonb not null default '{}',
+  reason text,
+  recorded_by uuid references users,
+  recorded_at timestamptz not null default now(),
+  check (status <> 'exempt' or (btrim(coalesce(reason,'')) <> '' and recorded_by is not null))
+);
+create index evidence_latest_idx on evidence (enrollment_id, criterion_id, id desc);
+create view evidence_current as
+  select distinct on (enrollment_id, criterion_id) *
+  from evidence order by enrollment_id, criterion_id, id desc;
+create table decisions (
+  enrollment_id uuid primary key references enrollments,
+  passed boolean not null,
+  released_by uuid not null references users,
+  released_at timestamptz not null default now()
+);
+
+-- ---------- Thi [GD0]
+create table exams (
+  id uuid primary key default gen_random_uuid(),
+  version_id uuid not null references course_versions,
+  title text not null,
+  duration_minutes int not null check (duration_minutes between 1 and 480),
+  pass_percent int not null check (pass_percent between 1 and 100),
+  max_attempts int not null default 1 check (max_attempts > 0)
+);
+create table questions (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references courses,
+  kind question_kind not null,
+  topic text not null,
+  difficulty int not null check (difficulty between 1 and 5),
+  prompt jsonb not null,
+  options jsonb not null default '[]',
+  answer_key jsonb,
+  retired_at timestamptz,
+  check ((kind = 'written') = (answer_key is null))
+);
+create table exam_questions (
+  exam_id uuid not null references exams on delete cascade,
+  question_id uuid not null references questions,
+  position int not null,
+  points int not null check (points > 0),
+  primary key (exam_id, question_id),
+  unique (exam_id, position)
+);
+create table attempts (
+  id uuid primary key default gen_random_uuid(),
+  exam_id uuid not null references exams,
+  enrollment_id uuid not null references enrollments,
+  number int not null check (number > 0),
+  status attempt_status not null default 'in_progress',
+  started_at timestamptz not null default now(),
+  deadline_at timestamptz not null,
+  submitted_at timestamptz,
+  auto_submitted boolean not null default false,
+  score int,
+  max_score int not null check (max_score > 0),
+  unique (exam_id, enrollment_id, number),
+  check (deadline_at > started_at),
+  check ((status = 'in_progress') = (submitted_at is null)),
+  check ((status = 'graded') = (score is not null)),
+  check (score between 0 and max_score)
+);
+create unique index attempts_one_open on attempts (exam_id, enrollment_id) where status = 'in_progress';
+create index attempts_expiry_idx on attempts (deadline_at) where status = 'in_progress';
+-- Chụp câu hỏi lúc bắt đầu, để sửa ngân hàng đề không đổi bài đang thi.
+create table attempt_questions (
+  attempt_id uuid not null references attempts on delete cascade,
+  question_id uuid not null references questions,
+  position int not null,
+  points int not null check (points > 0),
+  kind question_kind not null,
+  prompt jsonb not null,
+  options jsonb not null,
+  answer_key jsonb,
+  primary key (attempt_id, question_id),
+  unique (attempt_id, position)
+);
+create table answers (
+  attempt_id uuid not null,
+  question_id uuid not null,
+  revision int not null check (revision > 0),
+  value jsonb not null,
+  saved_at timestamptz not null default now(),
+  points int check (points >= 0),
+  primary key (attempt_id, question_id),
+  foreign key (attempt_id, question_id) references attempt_questions on delete cascade
+);
+
+-- ---------- SCORM 1.2 [GD0]
+create table scorm_states (
+  enrollment_id uuid not null references enrollments,
+  lesson_id uuid not null references lessons,
+  sequence bigint not null check (sequence > 0),
+  lesson_status text not null check (lesson_status in
+    ('passed','completed','failed','incomplete','browsed','not attempted')),
+  lesson_location text not null default '' check (length(lesson_location) <= 1000),
+  -- Chuẩn 1.2 giới hạn 4096 ký tự; nhiều gói thực tế vượt, nên nới có kiểm soát.
+  suspend_data text not null default '' check (length(suspend_data) <= 65536),
+  practice_score numeric(5,2) check (practice_score between 0 and 100),
+  total_seconds int not null default 0 check (total_seconds >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (enrollment_id, lesson_id)
+);
+
+-- ---------- Bán hàng [GD2] [GD4: payments]
+create table orders (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  organization_id uuid references organizations,
+  buyer_id uuid not null references users,
+  class_id uuid not null references classes,
+  seats_total int not null check (seats_total between 1 and 5000),
+  unit_price_vnd bigint not null check (unit_price_vnd >= 0),
+  status order_status not null default 'quoted',
+  expires_on date not null,
+  created_at timestamptz not null default now(),
+  check (organization_id is not null or seats_total = 1)
+);
+-- Mỗi chỗ là một dòng, nên tổng trạng thái luôn bằng số chỗ đã mua.
+create table seats (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references orders,
+  position int not null,
+  state seat_state not null default 'unassigned',
+  assignee_email text,
+  assignee_name text,
+  enrollment_id uuid unique references enrollments,
+  updated_at timestamptz not null default now(),
+  unique (order_id, position),
+  check ((state = 'unassigned') = (assignee_email is null)),
+  check (state not in ('learning','completed') or enrollment_id is not null)
+);
+create unique index seats_assignee_key on seats (order_id, lower(assignee_email));
+create table invitations (
+  token_hash bytea primary key check (octet_length(token_hash) = 32),
+  seat_id uuid not null references seats,
+  expires_at timestamptz not null,
+  accepted_at timestamptz,
+  revoked_at timestamptz
+);
+create table payments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references orders,
+  provider text not null,
+  provider_ref text not null,
+  amount_vnd bigint not null check (amount_vnd > 0),
+  status payment_status not null default 'received',
+  received_at timestamptz not null default now(),
+  unique (provider, provider_ref),
+  check (status = 'received' or order_id is not null)
+);
+
+-- ---------- Chứng chỉ [GD1]
+create table certificates (
+  id uuid primary key default gen_random_uuid(),
+  public_code text not null unique check (length(public_code) >= 20),
+  enrollment_id uuid not null references enrollments,
+  issued_by uuid not null references users,
+  issued_at timestamptz not null default now(),
+  expires_on date,
+  status cert_status not null default 'valid',
+  replaced_by uuid references certificates,
+  status_reason text,
+  check ((status = 'replaced') = (replaced_by is not null)),
+  check (status = 'valid' or btrim(coalesce(status_reason,'')) <> '')
+);
+create unique index certificates_one_valid on certificates (enrollment_id) where status = 'valid';
+
+-- ---------- Hệ thống [GD0]
+create table jobs (
+  id bigint generated always as identity primary key,
+  kind text not null,
+  payload jsonb not null,
+  run_at timestamptz not null default now(),
+  tries int not null default 0,
+  locked_until timestamptz,
+  done_at timestamptz,
+  last_error text
+);
+create index jobs_ready_idx on jobs (run_at) where done_at is null;
+create table idempotency_keys (
+  user_id uuid not null references users on delete cascade,
+  key uuid not null,
+  request_hash bytea not null,
+  status_code int not null,
+  response jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+create table audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor_id uuid references users,
+  organization_id uuid references organizations,
+  action text not null,
+  entity text not null,
+  entity_id text not null,
+  detail jsonb not null default '{}'
+);
+create index audit_entity_idx on audit_log (entity, entity_id, id desc);
+
+-- ---------- Luật giữ ở database, để lỗi code không phá được
+create function reject_change() returns trigger language plpgsql as $$
+begin
+  raise exception '% chỉ cho thêm mới', tg_table_name using errcode = 'LM001';
+end $$;
+create trigger audit_append_only before update or delete on audit_log
+  for each row execute function reject_change();
+create trigger audit_no_truncate before truncate on audit_log
+  for each statement execute function reject_change();
+create trigger evidence_append_only before update or delete on evidence
+  for each row execute function reject_change();
+
+create function guard_published_content() returns trigger language plpgsql as $$
+declare v uuid := case when tg_op = 'DELETE' then old.version_id else new.version_id end;
+begin
+  if exists (select 1 from course_versions
+             where status in ('published','archived')
+               and id in (v, case when tg_op = 'INSERT' then v else old.version_id end)) then
+    raise exception 'Phiên bản đã xuất bản không sửa được' using errcode = 'LM002';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger lessons_guard before insert or update or delete on lessons
+  for each row execute function guard_published_content();
+create trigger criteria_guard before insert or update or delete on criteria
+  for each row execute function guard_published_content();
+
+create function guard_version_status() returns trigger language plpgsql as $$
+begin
+  if old.status = 'archived' or (old.status = 'published' and new.status <> 'archived') then
+    raise exception 'Không thể mở lại phiên bản đã xuất bản' using errcode = 'LM002';
+  end if;
+  return new;
+end $$;
+create trigger versions_guard before update on course_versions
+  for each row execute function guard_version_status();
+
+-- Khóa chia sẻ lượt thi: lệnh nộp (khóa độc quyền) và lệnh lưu không chen nhau.
+-- Cho trễ 5 giây để bù độ trễ mạng. Chấm điểm chỉ đổi cột points nên không bị chặn.
+create function guard_answer() returns trigger language plpgsql as $$
+declare a attempts;
+begin
+  if tg_op = 'UPDATE' and new.value = old.value and new.revision = old.revision then
+    return new;
+  end if;
+  select * into a from attempts where id = new.attempt_id for share;
+  if a.status <> 'in_progress' then
+    raise exception 'Bài đã nộp' using errcode = 'LM003';
+  end if;
+  if clock_timestamp() > a.deadline_at + interval '5 seconds' then
+    raise exception 'Đã hết giờ' using errcode = 'LM004';
+  end if;
+  return new;
+end $$;
+create trigger answers_guard before insert or update on answers
+  for each row execute function guard_answer();
+
+create function make_seats() returns trigger language plpgsql as $$
+begin
+  insert into seats (order_id, position) select new.id, g from generate_series(1, new.seats_total) g;
+  return null;
+end $$;
+create trigger orders_make_seats after insert on orders
+  for each row execute function make_seats();
+create function guard_seats_total() returns trigger language plpgsql as $$
+begin
+  if new.seats_total <> old.seats_total then
+    raise exception 'Mua thêm chỗ bằng đơn mới' using errcode = 'LM005';
+  end if;
+  return new;
+end $$;
+create trigger orders_fixed_total before update on orders
+  for each row execute function guard_seats_total();
+
+create function guard_certificate() returns trigger language plpgsql as $$
+begin
+  if not exists (select 1 from decisions where enrollment_id = new.enrollment_id and passed) then
+    raise exception 'Chưa có quyết định đạt' using errcode = 'LM006';
+  end if;
+  return new;
+end $$;
+create trigger certificates_need_decision before insert on certificates
+  for each row execute function guard_certificate();

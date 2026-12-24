@@ -1,0 +1,142 @@
+//! Nộp và chấm. Mỗi lượt được khóa rồi chấm trọn trong một transaction.
+use lms_domain::exam::grade_objective;
+use sqlx::{PgConnection, PgPool, types::Json};
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::StoreError;
+
+#[derive(sqlx::FromRow)]
+pub struct Outcome {
+    pub attempt_id: Uuid,
+    pub status: String,
+    pub submitted_at: OffsetDateTime,
+    pub score: Option<i32>,
+    pub max_score: i32,
+    pub pass_percent: i32,
+}
+
+#[derive(sqlx::FromRow)]
+struct Graded {
+    question_id: Uuid,
+    written: bool,
+    points: i32,
+    answer_key: Option<Json<Vec<String>>>,
+    value: Option<Json<Vec<String>>>,
+}
+
+/// Nộp lượt thi của `user_id`. Đã nộp rồi thì trả kết quả cũ.
+pub async fn submit(pool: &PgPool, user_id: Uuid, attempt_id: Uuid) -> Result<Outcome, StoreError> {
+    let mut tx = pool.begin().await?;
+    let open: bool = sqlx::query_scalar(
+        "select a.status = 'in_progress' from attempts a
+         join enrollments e on e.id = a.enrollment_id
+         where a.id = $2 and e.user_id = $1
+         for update of a",
+    )
+    .bind(user_id)
+    .bind(attempt_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
+    if open {
+        grade(&mut tx, attempt_id, false).await?;
+    }
+    let outcome = sqlx::query_as(
+        "select a.id as attempt_id, a.status::text as status, a.submitted_at, a.score, a.max_score, x.pass_percent
+         from attempts a
+         join exams x on x.id = a.exam_id
+         join enrollments e on e.id = a.enrollment_id
+         where a.id = $2 and e.user_id = $1",
+    )
+    .bind(user_id)
+    .bind(attempt_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(outcome)
+}
+
+/// Các lượt còn mở đã quá hạn hơn 5 giây, cũ nhất trước.
+pub async fn expired(pool: &PgPool, limit: i64) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar(
+        "select id from attempts
+         where status = 'in_progress' and deadline_at < now() - interval '5 seconds'
+         order by deadline_at limit $1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Tác vụ nền nộp một lượt quá hạn. Trả `false` nếu nơi khác đang giữ hoặc đã nộp.
+pub async fn auto_submit(pool: &PgPool, attempt_id: Uuid) -> Result<bool, StoreError> {
+    let mut tx = pool.begin().await?;
+    let claimed: Option<Uuid> = sqlx::query_scalar(
+        "select id from attempts
+         where id = $1 and status = 'in_progress' and deadline_at < now() - interval '5 seconds'
+         for update skip locked",
+    )
+    .bind(attempt_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if claimed.is_none() {
+        return Ok(false);
+    }
+    grade(&mut tx, attempt_id, true).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Người gọi phải đang giữ khóa `for update` trên lượt thi còn mở.
+pub(crate) async fn grade(conn: &mut PgConnection, attempt_id: Uuid, auto: bool) -> Result<(), StoreError> {
+    let rows: Vec<Graded> = sqlx::query_as(
+        "select aq.question_id, aq.kind = 'written' as written, aq.points, aq.answer_key, an.value
+         from attempt_questions aq
+         left join answers an on an.attempt_id = aq.attempt_id and an.question_id = aq.question_id
+         where aq.attempt_id = $1",
+    )
+    .bind(attempt_id)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let mut ids = Vec::with_capacity(rows.len());
+    let mut points = Vec::with_capacity(rows.len());
+    let mut total = 0;
+    let mut pending = false;
+    for row in rows {
+        if row.written {
+            pending = true;
+            continue;
+        }
+        let (Some(value), Some(key)) = (row.value, row.answer_key) else { continue };
+        let got = grade_objective(&value.0, &key.0, row.points);
+        total += got;
+        ids.push(row.question_id);
+        points.push(got);
+    }
+
+    sqlx::query(
+        "update answers an set points = g.points
+         from unnest($2::uuid[], $3::int4[]) as g(question_id, points)
+         where an.attempt_id = $1 and an.question_id = g.question_id",
+    )
+    .bind(attempt_id)
+    .bind(ids)
+    .bind(points)
+    .execute(&mut *conn)
+    .await?;
+
+    let (status, score) = if pending { ("submitted", None) } else { ("graded", Some(total)) };
+    sqlx::query(
+        "update attempts set status = $2::attempt_status, score = $3, submitted_at = now(), auto_submitted = $4
+         where id = $1",
+    )
+    .bind(attempt_id)
+    .bind(status)
+    .bind(score)
+    .bind(auto)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}

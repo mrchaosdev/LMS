@@ -1,0 +1,11 @@
+[package]
+name = "lms-integrations"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lms-domain.workspace = true
+
+[lints]
+workspace = true
