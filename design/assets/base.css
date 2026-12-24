@@ -1,0 +1,26 @@
+/* Phần cơ chế chung, không mang phong cách của hướng nào. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body, h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+svg { display: block; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: inherit; }
+td { padding: 0; }
+h1, h2, h3 { text-wrap: balance; }
+[hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -80px; z-index: 50; padding: 12px 16px; background: #fff; color: #000; }
+.skip:focus { top: 8px; }
+#toast { position: fixed; left: 24px; bottom: 24px; z-index: 40; max-width: min(480px, calc(100vw - 48px)); padding: 16px 20px; visibility: hidden; opacity: 0; transition: opacity 160ms; }
+#toast.on { visibility: visible; opacity: 1; }
+.d-x { display: none; }
+@media (max-width: 1023px) { .d-x { display: inline-flex; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
