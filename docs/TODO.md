@@ -10,7 +10,7 @@ Chỉ trưởng nhóm sửa file này. Trạng thái: chờ | đang làm | xong 
 | 0.4 | Nối API scorm, dữ liệu mẫu, e2e, tải | main | 0.2, 0.3 | xong | |
 | 0.5 | Rà bảo mật | main | 0.4 | xong | Nâng 5 thư viện có lỗ hổng, xem SECURITY-REVIEW.md |
 | 1.0 | Ba hướng thiết kế, chọn, DIRECTION.md | ui-designer | | xong | Tạm chọn A. Hiện trường theo ủy quyền, chờ người dùng xem lại |
-| 1.1 | API tài khoản, lớp, bằng chứng, chứng chỉ | main | GĐ0 | chờ | |
+| 1.1 | API tài khoản, lớp, bằng chứng, chứng chỉ | main | GĐ0 | đang làm | Thêm lớp tự học, chấm tự luận |
 | 1.2 | Đăng nhập, hai lớp, vai trò, nhật ký | api-rust | 1.1 | chờ | |
 | 1.3 | Khung ứng dụng, component chung | web-ui | 1.0, 1.1 | chờ | |
 | 1.4 | Lớp, điểm danh, bằng chứng, công bố, chứng chỉ | api-rust | 1.2 | chờ | |
@@ -33,6 +33,11 @@ Hook `gate.mjs` vì thế cũng không tự chạy: trưởng nhóm tự giữ l
 - Được push dần lên https://github.com/mrchaosdev/LMS. Vẫn cấm deploy, mua dịch vụ, dữ liệu thật.
 - Dùng GSAP và thư viện UI tốt. Trưởng nhóm có toàn quyền quyết định.
 - Chạy tới khi hết token; hạn mức làm mới khoảng 02:00 và 07:00.
+
+## Kết quả kiểm thử
+| Giai đoạn | Kết quả | Ghi chú |
+|---|---|---|
+| GĐ0 | 5/5 ĐẠT, 1 lần sửa | Tải 1.000 người: 33.001 yêu cầu, 0 lỗi, 0 đáp án mất, p95 4,64 ms. Đo trên máy phát triển |
 
 ## Quyết định tự đưa ra
 - `git init` nhánh main, vì yêu cầu commit mà thư mục chưa là repo.

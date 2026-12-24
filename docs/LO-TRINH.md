@@ -160,7 +160,7 @@ Mỗi thư có nút dẫn tới đúng chỗ cần làm, và có bản ghi đã 
 
 | GĐ | Kết quả dùng được | Trạng thái |
 |---|---|---|
-| 0 | Thi và SCORM chạy chắc, chịu 1.000 người | 4 trong 5 mục đạt, đang sửa mục SCORM |
+| 0 | Thi và SCORM chạy chắc, chịu 1.000 người | Xong, 5/5 mục đạt |
 | 1 | Chạy trọn một lớp, từ ghi danh tới chứng chỉ | Đêm nay |
 | 2 | Doanh nghiệp tự cấp chỗ và xem kết quả | Đêm nay |
 | 3 | Tự soạn và xuất bản bài giảng | Chờ bạn cho làm |

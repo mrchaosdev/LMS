@@ -1,6 +1,6 @@
 {
   "phase": "GD0",
-  "step": "retest",
+  "step": "done",
   "done": [
     "0.1",
     "0.2",
@@ -12,9 +12,11 @@
     "0-schema": "ĐẠT",
     "0-exam": "ĐẠT",
     "0-scorm-zip": "ĐẠT",
-    "0-scorm-resume": "HỎNG",
+    "0-scorm-resume": "ĐẠT",
     "0-load": "ĐẠT"
   },
-  "retested": [],
+  "retested": [
+    "0-scorm-resume"
+  ],
   "finished": []
 }
